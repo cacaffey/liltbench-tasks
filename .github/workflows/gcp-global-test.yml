@@ -1,0 +1,93 @@
+name: Test Global Endpoint for Gemini CI/CD 
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-global-endpoint:
+    runs-on: gcp-runner
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+
+      - name: Import Vault Secrets
+        id: import-secrets
+        uses: hashicorp/vault-action@v2
+        with:
+          url: https://vault.lilt.dev
+          method: approle
+          roleId: ${{ secrets.VAULT_ROLE_ID }}
+          secretId: ${{ secrets.VAULT_SECRET_ID }}
+          secrets: |
+            lilt/data/cicd/terminal-bench/terminal-bench-qc-sa-key json_key | GCP_SA_KEY ;
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: '${{ steps.import-secrets.outputs.GCP_SA_KEY }}'
+
+      - name: "Run Global Endpoint Diagnostic via uv"
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.import-secrets.outputs.GCP_SA_KEY_PATH }}
+        run: |
+          echo "=== Generating test script with inline uv metadata ==="
+          cat << 'EOF' > test_global_genai.py
+          #!/usr/bin/env python3
+          # /// script
+          # requires-python = ">=3.10"
+          # dependencies = ["google-genai"]
+          # ///
+          import json
+          import sys
+          from google import genai
+          from google.genai import types
+
+          print("=== Testing google-genai SDK on GLOBAL endpoint ===")
+          
+          try:
+              client = genai.Client(
+                  vertexai=True,
+                  project="lilt-gemini",
+                  location="global",
+                  http_options=types.HttpOptions(
+                      api_version="v1",
+                      base_url="https://aiplatform.googleapis.com",
+                  ),
+              )
+
+              print("Client initialized. Sending test prompt to gemini-3.1-pro-preview...")
+              
+              response = client.models.generate_content(
+                  model="publishers/google/models/gemini-3.1-pro-preview",
+                  contents="This is a test to verify the global endpoint. Respond with pass=true and a short explanation.",
+                  config=types.GenerateContentConfig(
+                      response_mime_type="application/json",
+                      labels={"team": "terminal-bench-qc"},
+                      response_schema={
+                          "type": "OBJECT",
+                          "properties": {
+                              "pass": {"type": "BOOLEAN"},
+                              "explanation": {"type": "STRING"}
+                          },
+                          "required": ["pass", "explanation"],
+                      },
+                  ),
+              )
+              
+              result = json.loads(response.text)
+              print("\n✅ SUCCESS! The global endpoint is active.")
+              print(f"Response: {json.dumps(result, indent=2)}")
+              
+          except Exception as e:
+              print(f"\n❌ FAILED. The global endpoint rejected the request.")
+              print(f"Error Details: {str(e)}")
+              sys.exit(1)
+          EOF
+          
+          echo "=== Executing script via uv run ==="
+          # This exactly replicates how your static-checks.yml triggers the python files
+          uv run test_global_genai.py
