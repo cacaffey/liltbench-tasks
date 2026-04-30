@@ -335,78 +335,120 @@ jobs:
             exit 1
           fi
 
+          # Divide the configured timeout equally between the English and Localized runs
+          HALF_TIMEOUT=$(( HARBOR_TIMEOUT / 2 ))
+
           mkdir -p results
           TASK_NAME=$(basename "${{ matrix.task }}")
           SAFE_MODEL=$(echo "${{ matrix.model }}" | tr '/' '-')
           FAILURES=0
 
+          # Check if an English prompt exists for this task
+          HAS_EN="false"
+          if [ -f "${{ matrix.task }}/instruction_en.md" ]; then
+            HAS_EN="true"
+          fi
+
+          # Backup the original localized instruction
+          cp "${{ matrix.task }}/instruction.md" "${{ matrix.task }}/instruction.bak"
+
           for i in $(seq 1 "$ITERATIONS"); do
             echo "::group::Run $i / $ITERATIONS — $TASK_NAME @ ${{ matrix.model }}"
+            
+            ITERATION_FAILED="true"
 
-            REWARD="0.0"
-            PARSE_WARNING=""
-
-            # CRITICAL: We pass ACTUAL_MODEL_STRING to harbor run, but log matrix.model
-            if OUTPUT=$(timeout "${HARBOR_TIMEOUT}" harbor run \
-              -p "${{ matrix.task }}" \
-              --agent terminus-2 \
-              --model "$ACTUAL_MODEL_STRING" 2>&1); then
-
-              PARSED_REWARD=$(echo "$OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
-
-              if [ -n "$PARSED_REWARD" ]; then
-                REWARD="$PARSED_REWARD"
-              else
-                PARSE_WARNING="true"
-                echo "::warning::Could not parse reward from harbor output on iteration $i. Defaulting to 0.0."
-                echo "--- BEGIN HARBOR OUTPUT (last 40 lines) ---"
-                echo "$OUTPUT" | tail -40
-                echo "--- END HARBOR OUTPUT ---"
+            # ==========================================
+            # RUN 1: LOCALIZED (instruction.md)
+            # ==========================================
+            echo "-> Running Localized Prompt (instruction.md)"
+            cp "${{ matrix.task }}/instruction.bak" "${{ matrix.task }}/instruction.md"
+            
+            NAT_REWARD="0.0"
+            if NAT_OUTPUT=$(timeout "${HALF_TIMEOUT}" harbor run -p "${{ matrix.task }}" --agent terminus-2 --model "$ACTUAL_MODEL_STRING" 2>&1); then
+              NAT_PARSED=$(echo "$NAT_OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
+              if [ -n "$NAT_PARSED" ]; then 
+                NAT_REWARD="$NAT_PARSED"
+                ITERATION_FAILED="false"
               fi
             else
               EXIT_CODE=$?
-              FAILURES=$((FAILURES + 1))
               if [ "$EXIT_CODE" -eq 124 ]; then
-                echo "::warning::Harbor timed out after ${HARBOR_TIMEOUT}s on iteration $i."
+                echo "::warning::Localized run timed out after ${HALF_TIMEOUT}s."
               else
-                echo "::warning::Harbor exited with code $EXIT_CODE on iteration $i."
-                echo "--- BEGIN HARBOR ERROR OUTPUT (last 50 lines) ---"
-                echo "$OUTPUT" | tail -50
-                echo "--- END HARBOR ERROR OUTPUT ---"
+                echo "::warning::Localized run failed with code $EXIT_CODE."
               fi
             fi
+            NAT_PASSED=$(echo "$NAT_REWARD" | awk '{if ($1 >= 1.0) print "true"; else print "false"}')
+            echo "   Localized Reward: $NAT_REWARD | Passed: $NAT_PASSED"
 
-            PASSED=$(echo "$REWARD" | awk '{if ($1 >= 1.0) print "true"; else print "false"}')
+            # ==========================================
+            # RUN 2: ENGLISH (instruction_en.md)
+            # ==========================================
+            EN_REWARD="0.0"
+            EN_PASSED="false"
+            if [ "$HAS_EN" = "true" ]; then
+              echo "-> Running English Prompt (instruction_en.md)"
+              cp "${{ matrix.task }}/instruction_en.md" "${{ matrix.task }}/instruction.md"
+              
+              if EN_OUTPUT=$(timeout "${HALF_TIMEOUT}" harbor run -p "${{ matrix.task }}" --agent terminus-2 --model "$ACTUAL_MODEL_STRING" 2>&1); then
+                EN_PARSED=$(echo "$EN_OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
+                if [ -n "$EN_PARSED" ]; then 
+                  EN_REWARD="$EN_PARSED"
+                  ITERATION_FAILED="false"
+                fi
+              else
+                EXIT_CODE=$?
+                if [ "$EXIT_CODE" -eq 124 ]; then
+                  echo "::warning::English run timed out after ${HALF_TIMEOUT}s."
+                else
+                  echo "::warning::English run failed with code $EXIT_CODE."
+                fi
+              fi
+              EN_PASSED=$(echo "$EN_REWARD" | awk '{if ($1 >= 1.0) print "true"; else print "false"}')
+              echo "   English Reward: $EN_REWARD | Passed: $EN_PASSED"
+            fi
+            
+            # Only count as a total failure if BOTH runs failed to parse a reward
+            if [ "$ITERATION_FAILED" = "true" ]; then
+              FAILURES=$((FAILURES + 1))
+            fi
 
-            echo "Reward: $REWARD | Passed: $PASSED | Parse warning: ${PARSE_WARNING:-none}"
-
-            # CRITICAL: Save the result JSON using the ORIGINAL matrix.model string
-            # so the aggregation script doesn't group it under 'openai'
+            # ==========================================
+            # SAVE UNIFIED JSON
+            # ==========================================
             jq -n \
               --arg task "$TASK_NAME" \
               --arg model "${{ matrix.model }}" \
               --arg iter "$i" \
-              --arg pass "$PASSED" \
-              --arg reward "$REWARD" \
+              --arg nat_pass "$NAT_PASSED" \
+              --arg nat_reward "$NAT_REWARD" \
+              --arg has_en "$HAS_EN" \
+              --arg en_pass "$EN_PASSED" \
+              --arg en_reward "$EN_REWARD" \
               '{
                 task: $task,
                 model: $model,
                 iteration: ($iter | tonumber),
-                passed: ($pass == "true"),
-                reward: ($reward | tonumber)
-              }' \
-              > "results/${TASK_NAME}_${SAFE_MODEL}_run${i}.json"
+                "instruction.md": {
+                  passed: ($nat_pass == "true"),
+                  reward: ($nat_reward | tonumber)
+                }
+              } + if $has_en == "true" then {
+                "instruction_en.md": {
+                  passed: ($en_pass == "true"),
+                  reward: ($en_reward | tonumber)
+                }
+              } else {} end' > "results/${TASK_NAME}_${SAFE_MODEL}_run${i}.json"
 
             echo "::endgroup::"
           done
 
-          # Cleanup proxy background process
-          if [ -n "$PROXY_PID" ]; then
-            kill $PROXY_PID || true
-          fi
+          # 3. Cleanup files and proxy
+          mv "${{ matrix.task }}/instruction.bak" "${{ matrix.task }}/instruction.md"
+          if [ -n "$PROXY_PID" ]; then kill $PROXY_PID || true; fi
 
           if [ "$FAILURES" -eq "$ITERATIONS" ]; then
-            echo "::error::All $ITERATIONS iterations failed for $TASK_NAME @ ${{ matrix.model }}."
+            echo "::error::All $ITERATIONS iterations failed (both languages) for $TASK_NAME @ ${{ matrix.model }}."
             exit 1
           fi
 
