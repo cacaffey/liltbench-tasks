@@ -43,8 +43,8 @@ get_check_args() {
     local args=()
     for dir in "${TASK_DIRS[@]}"; do
         case "$check" in
-            validate-task-fields.sh)
-                [ -f "$dir/task.toml" ] && args+=("$dir/task.toml")
+            check-task-fields.sh)
+                [ -f "$dir/task.toml" ] && args+=("$dir")
                 ;;
             check-dockerfile-references.sh|check-dockerfile-sanity.sh)
                 [ -f "$dir/environment/Dockerfile" ] && args+=("$dir/environment/Dockerfile")
@@ -66,7 +66,7 @@ get_check_args() {
 }
 
 CHECKS=(
-    "validate-task-fields.sh"
+    "check-task-fields.sh"
     "check-dockerfile-references.sh"
     "check-dockerfile-sanity.sh"
     "check-task-absolute-path.sh"
@@ -78,6 +78,8 @@ TOTAL=0
 PASSED=0
 FAILED=0
 FAILED_CHECKS=""
+
+cd "$REPO_ROOT" || exit 1
 
 for check in "${CHECKS[@]}"; do
     TOTAL=$((TOTAL + 1))

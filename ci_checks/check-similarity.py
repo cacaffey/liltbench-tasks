@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task similarity check using TF-IDF cosine similarity.
 
-Compares a task's instruction.md against existing tasks in:
+Compares a task's instruction_en.md against existing tasks in:
 1. The local repo's tasks/ directory (excluding the task being checked)
 2. One or more public reference repositories (configured below)
 
@@ -41,7 +41,7 @@ def load_instructions(
             continue
         if exclude_task and item.name == exclude_task:
             continue
-        instruction_path = item / "instruction.md"
+        instruction_path = item / "instruction_en.md"
         if not instruction_path.exists():
             continue
         try:
@@ -130,7 +130,7 @@ def main() -> int:
         return 1
 
     task_path = Path(sys.argv[1])
-    instruction_path = task_path / "instruction.md"
+    instruction_path = task_path / "instruction_en.md"
 
     if not instruction_path.exists():
         print(f"Error: {instruction_path} not found")

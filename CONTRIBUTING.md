@@ -10,7 +10,9 @@ Your tasks should focus on multilingual text in programming workflows. Every tas
 - **Interaction with environment**: Encodings (legacy/non-UTF-8 files) or System configuration (Unix/Linux input methods, sorting).
 - **Text conversion**: Normalization (NFC/NFKC), ML/data processing (tokenization, case augmentation), or Variant conversion (script conversion).
 - **Text handling**: Document search (stemming, stop words), Unicode confusion lists, or User authentication (case/diacritic insensitivity).
-- **Cultural/Other**: Calendar/date conversion.
+- **Cultural/Other**: Calendar/date conversion, etc.
+
+If you'd like to request a new task category to further build this benchmark, please submit a PR request and we can easily add it in. 
 
 ## Difficulty Calibration (Model-Based Buckets)
 Difficulty is assigned based on empirical pass rates using a standardized 15-run configuration for SOTA models upon your task being merged into the main repository. We strongly recommend testing locally during task development to ensure that your task is well-designed and unique.
@@ -23,8 +25,8 @@ Difficulty is assigned based on empirical pass rates using a standardized 15-run
 Tasks must be Terminal-Bench-2-compatible and executable with the `terminus-2` agent. You must structure your folder exactly like this:
 
     tasks/<task-name>/
-    ├── instruction.md         # The English reference/anchor prompt
-    ├── instruction_{lang}.md  # Original non-English prompt (e.g., _de, _ko, _ja)
+    ├── instruction_en.md         # The English reference/anchor prompt
+    ├── instruction.md         # Original non-English prompt (e.g., _de, _ko, _ja)
     ├── task.toml              # Metadata (Language, taxonomy, difficulty)
     ├── README.md              # Notes explaining the task logic to reviewers
     ├── execution_logs/        # Directory containing difficulty analysis execution logs

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # dependencies = ["google-genai"]
 # ///
 import os
 import sys
 import json
+import tomllib
 from pathlib import Path
 from google import genai
 from google.genai import types
@@ -79,16 +80,32 @@ def main():
         return 1
 
     task_path = Path(sys.argv[1])
-    base_file = task_path / "instruction.md"
-
-    lang_files = list(task_path.glob("instruction_*.md"))
-
-    if not lang_files:
-        print("✅ No localized instructions found. Skipping translation parity check.")
-        return 0
+    base_file = task_path / "instruction_en.md"
+    lang_file = task_path / "instruction.md"
 
     if not base_file.exists():
-        print("❌ Missing base instruction.md. Cannot verify translations.")
+        print(
+            "❌ Missing English instruction (instruction_en.md). Cannot verify translations."
+        )
+        return 1
+
+    if not lang_file.exists():
+        print(
+            "❌ Missing native instruction (instruction.md). Cannot verify translations."
+        )
+        return 1
+
+    task_toml = task_path / "task.toml"
+    if not task_toml.exists():
+        print("❌ Missing task.toml. Cannot determine target language.")
+        return 1
+    with task_toml.open("rb") as f:
+        task_data = tomllib.load(f)
+    lang_code = (task_data.get("metadata") or {}).get("language")
+    if not lang_code:
+        print(
+            "❌ task.toml [metadata] language is missing. Cannot verify translations."
+        )
         return 1
 
     # The auth action automatically sets this variable in the background
@@ -99,18 +116,16 @@ def main():
     base_content = base_file.read_text(encoding="utf-8")
     failed = False
 
-    for lang_file in lang_files:
-        lang_code = lang_file.stem.split("_")[1]
-        lang_content = lang_file.read_text(encoding="utf-8")
+    lang_content = lang_file.read_text(encoding="utf-8")
 
-        print(f"🔍 Analyzing {lang_file.name} vs base instruction.md using Gemini...")
-        result = check_translation(base_content, lang_content, lang_code)
+    print(f"🔍 Analyzing {lang_file.name} vs English instruction_en.md using Gemini...")
+    result = check_translation(base_content, lang_content, lang_code)
 
-        if result.get("pass"):
-            print(f"✅ Pass ({lang_file.name}): {result.get('explanation')}")
-        else:
-            print(f"❌ FAIL ({lang_file.name}): {result.get('explanation')}")
-            failed = True
+    if result.get("pass"):
+        print(f"✅ Pass ({lang_file.name}): {result.get('explanation')}")
+    else:
+        print(f"❌ FAIL ({lang_file.name}): {result.get('explanation')}")
+        failed = True
 
     return 1 if failed else 0
 

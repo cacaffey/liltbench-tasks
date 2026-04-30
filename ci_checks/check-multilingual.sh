@@ -17,21 +17,17 @@ for task_dir in $TASK_DIRS; do
     [ -d "$task_dir" ] || continue
     
     # 1. Base Anchor Check
-    if [ ! -f "$task_dir/instruction.md" ]; then
-        echo -e "${RED}❌ $task_dir: Missing base 'instruction.md'. An English anchor is strictly required even for multilingual tasks.${NC}"
+    if [ ! -f "$task_dir/instruction_en.md" ]; then
+        echo -e "${RED}❌ $task_dir: Missing base 'instruction_en.md'. An English anchor is strictly required even for multilingual tasks.${NC}"
         FAILED=1
     fi
 
-    # 2. ISO 639-1 Code Check
-    for lang_file in "$task_dir"/instruction_*.md; do
-        [ -e "$lang_file" ] || continue
-        filename=$(basename "$lang_file")
-        lang_code=$(echo "$filename" | sed -E 's/instruction_([a-zA-Z]+)\.md/\1/')
-        if ! echo "$lang_code" | grep -qE '^[a-z]{2}$'; then
-            echo -e "${RED}❌ $task_dir: Invalid language code '$lang_code' in '$filename'. Must be a 2-letter ISO 639-1 code (e.g., instruction_es.md).${NC}"
-            FAILED=1
-        fi
-    done
+    # Reference Anchor Check
+    if [ ! -f "$task_dir/instruction.md" ]; then
+        echo -e "${RED}❌ $task_dir: Missing base 'instruction.md'. An original prompt in the target language is strictly required for multilingual tasks.${NC}"
+        FAILED=1
+    fi
+
 
     # 3. Hardcoded String Warning (Tests)
     if [ -d "$task_dir/tests" ]; then
