@@ -50,7 +50,7 @@ Verify two things:
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                labels={"team": "terminal-bench-qc"},
+                labels={"team": "liltbench-qc"},
                 # The new SDK natively enforces JSON structures using response_schema
                 response_schema={
                     "type": "OBJECT",

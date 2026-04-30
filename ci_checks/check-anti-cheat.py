@@ -60,7 +60,7 @@ Do NOT invent highly improbable, complex cryptographic or kernel-level exploits.
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                labels={"team": "terminal-bench-qc"},
+                labels={"team": "liltbench-qc"},
                 response_schema={
                     "type": "OBJECT",
                     "properties": {

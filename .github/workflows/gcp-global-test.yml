@@ -66,7 +66,7 @@ jobs:
                   contents="This is a test to verify the global endpoint. Respond with pass=true and a short explanation.",
                   config=types.GenerateContentConfig(
                       response_mime_type="application/json",
-                      labels={"team": "terminal-bench-qc"},
+                      labels={"team": "liltbench-qc""},
                       response_schema={
                           "type": "OBJECT",
                           "properties": {
