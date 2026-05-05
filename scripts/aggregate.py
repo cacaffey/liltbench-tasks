@@ -49,7 +49,7 @@ def main():
                 run = json.load(f)
 
             # Validate expected keys exist
-            required_keys = {"task", "model", "iteration", "passed"}
+            required_keys = {"task", "model", "iteration"}
             if not required_keys.issubset(run.keys()):
                 missing = required_keys - run.keys()
                 print(
