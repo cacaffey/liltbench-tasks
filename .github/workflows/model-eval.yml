@@ -524,7 +524,9 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_SERVER_URL: ${{ github.server_url }}
-        run: python3 scripts/persist.py
+        run: |
+          ls tasks/*/task.toml || echo "No task.toml files found"
+          python3 scripts/persist.py
 
       - name: Commit to evaluation branch
         env:

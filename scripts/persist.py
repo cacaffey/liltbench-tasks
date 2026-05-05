@@ -13,6 +13,25 @@ import json
 import glob
 from collections import defaultdict
 
+import tomllib  # Python 3.11+
+
+
+def read_task_metadata(task_name):
+    """Read category and other metadata from task.toml."""
+    toml_path = os.path.join("tasks", task_name, "task.toml")
+    if not os.path.exists(toml_path):
+        return {}
+    with open(toml_path, "rb") as f:
+        data = tomllib.load(f)
+    meta = data.get("metadata", {})
+    return {
+        "category": meta.get("category", ""),
+        "subcategory": meta.get("subcategory", ""),
+        "language": meta.get("language", ""),
+        "difficulty": meta.get("difficulty", ""),
+        "author_name": meta.get("author_name", ""),
+    }
+
 
 def build_summary():
     """Build run_summary.json from individual checkpoint files."""
@@ -125,6 +144,11 @@ def build_summary():
 
             results[task][model] = entry
 
+    # Build task metadata
+    task_metadata = {}
+    for task in sorted(tasks):
+        task_metadata[task] = read_task_metadata(task)
+
     summary = {
         "run_id": run_id,
         "run_number": int(run_number),
@@ -132,9 +156,9 @@ def build_summary():
         "iterations_configured": int(iterations),
         "models": sorted(models),
         "tasks": sorted(tasks),
+        "task_metadata": task_metadata,
         "results": results,
     }
-
     summary_path = os.path.join(persist_dir, "run_summary.json")
     with open(summary_path, "w") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
