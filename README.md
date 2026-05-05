@@ -13,6 +13,8 @@ Install Harbor, the package for evaluating and optimizing agents:
 
     uv tool install harbor
 
+Install Docker: https://docs.docker.com/engine/install/
+
 Test any task locally by running the Oracle (reference solution) agent:
 
     uv run harbor run -p tasks/<task-name> --agent oracle
