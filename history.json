@@ -1,4 +1,65 @@
 {
   "schema_version": "2.0",
-  "runs": []
+  "runs": [
+    {
+      "run_id": "25353035245",
+      "run_number": 6,
+      "run_url": "https://github.com/lilt/liltbench-tasks/actions/runs/25353035245",
+      "iterations_configured": 5,
+      "models": [
+        "vertex_ai/claude-opus-4-6",
+        "vertex_ai/claude-opus-4-7",
+        "vertex_ai/gemini-3.1-pro-preview"
+      ],
+      "tasks": [
+        "hi-devanagari-sort"
+      ],
+      "task_metadata": {
+        "hi-devanagari-sort": {
+          "category": "Interaction with environment",
+          "subcategory": "System configuration",
+          "language": "hi",
+          "difficulty": "easy",
+          "author_name": "LILT"
+        }
+      },
+      "results": {
+        "hi-devanagari-sort": {
+          "vertex_ai/claude-opus-4-6": {
+            "passes": 1,
+            "total": 5,
+            "pass_rate": 20.0,
+            "mean_reward": 0.2,
+            "en_passes": 0,
+            "en_total": 5,
+            "en_pass_rate": 0.0,
+            "en_mean_reward": 0.0,
+            "delta": 20.0
+          },
+          "vertex_ai/claude-opus-4-7": {
+            "passes": 3,
+            "total": 5,
+            "pass_rate": 60.0,
+            "mean_reward": 0.6,
+            "en_passes": 1,
+            "en_total": 5,
+            "en_pass_rate": 20.0,
+            "en_mean_reward": 0.2,
+            "delta": 40.0
+          },
+          "vertex_ai/gemini-3.1-pro-preview": {
+            "passes": 4,
+            "total": 5,
+            "pass_rate": 80.0,
+            "mean_reward": 0.8,
+            "en_passes": 3,
+            "en_total": 5,
+            "en_pass_rate": 60.0,
+            "en_mean_reward": 0.6,
+            "delta": 20.0
+          }
+        }
+      }
+    }
+  ]
 }
