@@ -364,19 +364,23 @@ jobs:
             cp "${{ matrix.task }}/instruction.bak" "${{ matrix.task }}/instruction.md"
             
             NAT_REWARD="0.0"
-            if NAT_OUTPUT=$(timeout "${HALF_TIMEOUT}" harbor run -p "${{ matrix.task }}" --agent terminus-2 --model "$ACTUAL_MODEL_STRING" 2>&1); then
-              NAT_PARSED=$(echo "$NAT_OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
-              if [ -n "$NAT_PARSED" ]; then 
-                NAT_REWARD="$NAT_PARSED"
-                ITERATION_FAILED="false"
-              fi
-            else
-              EXIT_CODE=$?
-              if [ "$EXIT_CODE" -eq 124 ]; then
-                echo "::warning::Localized run timed out after ${HALF_TIMEOUT}s."
-              else
-                echo "::warning::Localized run failed with code $EXIT_CODE."
-              fi
+            NAT_OUTPUT=$(timeout "${HALF_TIMEOUT}" harbor run -p "${{ matrix.task }}" --agent terminus-2 --model "$ACTUAL_MODEL_STRING" 2>&1) || true
+            NAT_EXIT=$?
+            
+            echo "--- Harbor Output (Localized) ---"
+            echo "$NAT_OUTPUT" | tail -50
+            echo "--- Exit: $NAT_EXIT ---"
+            
+            if [ "$NAT_EXIT" -eq 124 ]; then
+              echo "::warning::Localized run timed out after ${HALF_TIMEOUT}s."
+            elif [ "$NAT_EXIT" -ne 0 ]; then
+              echo "::warning::Localized run failed with code $NAT_EXIT."
+            fi
+            
+            NAT_PARSED=$(echo "$NAT_OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
+            if [ -n "$NAT_PARSED" ]; then
+              NAT_REWARD="$NAT_PARSED"
+              ITERATION_FAILED="false"
             fi
             NAT_PASSED=$(echo "$NAT_REWARD" | awk '{if ($1 >= 1.0) print "true"; else print "false"}')
             echo "   Localized Reward: $NAT_REWARD | Passed: $NAT_PASSED"
@@ -390,19 +394,23 @@ jobs:
               echo "-> Running English Prompt (instruction_en.md)"
               cp "${{ matrix.task }}/instruction_en.md" "${{ matrix.task }}/instruction.md"
               
-              if EN_OUTPUT=$(timeout "${HALF_TIMEOUT}" harbor run -p "${{ matrix.task }}" --agent terminus-2 --model "$ACTUAL_MODEL_STRING" 2>&1); then
-                EN_PARSED=$(echo "$EN_OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
-                if [ -n "$EN_PARSED" ]; then 
-                  EN_REWARD="$EN_PARSED"
-                  ITERATION_FAILED="false"
-                fi
-              else
-                EXIT_CODE=$?
-                if [ "$EXIT_CODE" -eq 124 ]; then
-                  echo "::warning::English run timed out after ${HALF_TIMEOUT}s."
-                else
-                  echo "::warning::English run failed with code $EXIT_CODE."
-                fi
+              EN_OUTPUT=$(timeout "${HALF_TIMEOUT}" harbor run -p "${{ matrix.task }}" --agent terminus-2 --model "$ACTUAL_MODEL_STRING" 2>&1) || true
+              EN_EXIT=$?
+              
+              echo "--- Harbor Output (English) ---"
+              echo "$EN_OUTPUT" | tail -50
+              echo "--- Exit: $EN_EXIT ---"
+              
+              if [ "$EN_EXIT" -eq 124 ]; then
+                echo "::warning::English run timed out after ${HALF_TIMEOUT}s."
+              elif [ "$EN_EXIT" -ne 0 ]; then
+                echo "::warning::English run failed with code $EN_EXIT."
+              fi
+              
+              EN_PARSED=$(echo "$EN_OUTPUT" | grep -oP 'Mean[:\s]+\K[0-9.]+' | tail -1)
+              if [ -n "$EN_PARSED" ]; then
+                EN_REWARD="$EN_PARSED"
+                ITERATION_FAILED="false"
               fi
               EN_PASSED=$(echo "$EN_REWARD" | awk '{if ($1 >= 1.0) print "true"; else print "false"}')
               echo "   English Reward: $EN_REWARD | Passed: $EN_PASSED"
