@@ -423,4 +423,4 @@ A: Yes, `allow_internet = true` is the default. But the task should not depend o
 
 ---
 
-*Built by [LILT](https://lilt.com). Questions? Reach out in the hackathon Slack channel or open an issue.*
+*Built by [LILT](https://lilt.com). Questions? Please open an issue in the repository!.*
