@@ -2,7 +2,7 @@
 
 **Can you design a coding task that breaks the world's best AI models — in _your_ language?**
 
-Welceom to a one-week hackathon that challenges you to create coding tasks that expose non-English weaknesses in frontier models. 
+Welcome to a one-week hackathon that challenges you to create coding tasks that expose non-English weaknesses in frontier models. 
 
 Tasks are evaluated using the [Terminal-Bench](https://www.tbench.ai/) framework with the [Terminus 2](https://www.harborframework.com/) agent harness against **Claude Opus 4.6**.
 
