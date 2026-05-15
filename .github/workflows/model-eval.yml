@@ -124,7 +124,7 @@ jobs:
   evaluate:
     needs: setup-matrix
     runs-on: gcp-runner
-    timeout-minutes: 180
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJson(github.event.inputs.max_parallel) }}
