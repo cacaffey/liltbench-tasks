@@ -16,7 +16,7 @@ Your job is to find and formalize those failure modes.
 
 | Date | Event |
 |------|-------|
-| **June 15 (Mon)** | Kickoff webinar — rules, workflow, evaluation rubric, live demo |
+| **June 15 (Mon)** | Kickoff webinar — rules, workflow, evaluation rubric, live demo. Repo made public |
 | **June 15–21** | Hackathon week — design, develop, test, and submit tasks |
 | **June 21 (Sun) 11:59 PM UTC** | **Code freeze** — all PRs must be passing CI by this deadline |
 | **June 22–23** | Evaluation — all accepted tasks run against Claude Opus 4.6 (15 iterations each) |
