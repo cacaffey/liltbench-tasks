@@ -362,6 +362,16 @@ Tasks must be deterministically verifiable. If a task involves grammatical reaso
 ### Solution Must Be Real Code
 Your `solve.sh` must contain actual working code that solves the problem — not hardcoded answers. Test it with Harbor's oracle mode.
 
+### Tasks Must Be Genuinely Solvable
+
+A skilled developer who speaks the target language should be able to solve your task correctly. If no human could reasonably solve it, it is not a valid task.
+
+- **Constraint stacking** — Piling on unrelated technical requirements to manufacture failures is not allowed. Difficulty must come from a genuine language-specific challenge (e.g., Korean particle agreement, Devanagari collation rules, Arabic numeral parsing), not from layering arbitrary constraints like unusual output formats, obscure file encodings, or overly specific regex requirements that have nothing to do with the language.
+
+- **Impossible or broken tasks will be disqualified.** If a task fails 0/15 because the verifier has a bug, the instruction is unsolvable, or the golden solution doesn't actually pass the tests, it will be invalidated and removed from scoring entirely. Very hard tasks should be hard because the *language-specific problem* is genuinely difficult for AI models, not because the task is broken or deliberately designed to be unsolvable.
+
+- As a self-check: if you can explain in plain language exactly what makes your task hard for a model but easy for a native speaker, it's probably a good task. If the answer is "I don't know" or "I just made the verifier strict," reconsider.
+
 ### Verifier Must Be Robust
 Your `test_outputs.py` must resist reward hacking. Do not compute expected values dynamically from files the agent can modify. Hardcode known-correct values where appropriate. Include a generalization test.
 
