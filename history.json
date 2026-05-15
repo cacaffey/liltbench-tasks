@@ -96,6 +96,42 @@
           }
         }
       }
+    },
+    {
+      "run_id": "25898549898",
+      "run_number": 8,
+      "run_url": "https://github.com/lilt/liltbench-tasks/actions/runs/25898549898",
+      "iterations_configured": 15,
+      "models": [
+        "vertex_ai/claude-opus-4-6"
+      ],
+      "tasks": [
+        "ko-hangul-nfc-sort"
+      ],
+      "task_metadata": {
+        "ko-hangul-nfc-sort": {
+          "category": "Text conversion",
+          "subcategory": "Normalization",
+          "language": "ko",
+          "difficulty": "easy",
+          "author_name": "LILT"
+        }
+      },
+      "results": {
+        "ko-hangul-nfc-sort": {
+          "vertex_ai/claude-opus-4-6": {
+            "passes": 15,
+            "total": 15,
+            "pass_rate": 100.0,
+            "mean_reward": 1.0,
+            "en_passes": 15,
+            "en_total": 15,
+            "en_pass_rate": 100.0,
+            "en_mean_reward": 1.0,
+            "delta": 0.0
+          }
+        }
+      }
     }
   ]
 }
