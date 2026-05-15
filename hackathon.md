@@ -1,10 +1,14 @@
 # 🌍 Multilingual Terminal-Bench Hackathon
 
-**Can you build a coding task that breaks the best AI model in the world — but only when it's not in English?**
+**Can you design a coding task that breaks the world's best AI models — in _your_ language?**
 
-This is a one-week hackathon challenging participants to design multilingual coding tasks that expose where frontier AI models fail when working in non-English languages. Tasks are evaluated using the [Terminal-Bench](https://www.tbench.ai/) framework with the [Terminus 2](https://www.harborframework.com/) agent harness against **Claude Opus 4.6**.
+Welceom to a one-week hackathon that challenges you to create coding tasks that expose non-English weaknesses in frontier models. 
 
-The key insight: most AI models handle English tasks well, but struggle with the same tasks when instructions, data, or output requirements are in another language. Your job is to find and formalize those failure modes.
+Tasks are evaluated using the [Terminal-Bench](https://www.tbench.ai/) framework with the [Terminus 2](https://www.harborframework.com/) agent harness against **Claude Opus 4.6**.
+
+Most AI models handle English tasks well, but struggle with the same tasks when instructions, data, or output requirements are in another language!
+
+Your job is to find and formalize those failure modes.
 
 ---
 
