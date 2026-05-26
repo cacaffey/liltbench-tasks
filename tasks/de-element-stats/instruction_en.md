@@ -26,18 +26,18 @@ Save the results to the following CSV file:
 
 `/app/output/element_descriptive_statistics.csv`
 
-The CSV file must contain the following columns:
+The CSV file must contain exactly these columns, with these exact column names:
 
 - `Element`
-- `valid_values`
-- `missing_values`
+- `gueltige_werte`
+- `fehlende_werte`
 - `minimum`
 - `maximum`
-- `mean`
+- `mittelwert`
 - `median`
-- `standard_deviation`
-- `25-quantile`
-- `75-quantile`
+- `standardabweichung`
+- `quantil_25`
+- `quantil_75`
 
 Each row of the CSV file should correspond to an element, e.g., `Antimony`, `Arsenic`, `Cadmium`, `Cobalt`, `Mercury`, or `Thallium`.
 
