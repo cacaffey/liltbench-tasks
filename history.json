@@ -132,6 +132,42 @@
           }
         }
       }
+    },
+    {
+      "run_id": "26584694821",
+      "run_number": 9,
+      "run_url": "https://github.com/lilt/liltbench-tasks/actions/runs/26584694821",
+      "iterations_configured": 15,
+      "models": [
+        "vertex_ai/claude-opus-4-6"
+      ],
+      "tasks": [
+        "ko-josa-selector"
+      ],
+      "task_metadata": {
+        "ko-josa-selector": {
+          "category": "Internationalization",
+          "subcategory": "Locale-based templating",
+          "language": "ko",
+          "difficulty": "medium",
+          "author_name": "TODO"
+        }
+      },
+      "results": {
+        "ko-josa-selector": {
+          "vertex_ai/claude-opus-4-6": {
+            "passes": 15,
+            "total": 15,
+            "pass_rate": 100.0,
+            "mean_reward": 1.0,
+            "en_passes": 15,
+            "en_total": 15,
+            "en_pass_rate": 100.0,
+            "en_mean_reward": 1.0,
+            "delta": 0.0
+          }
+        }
+      }
     }
   ]
 }
