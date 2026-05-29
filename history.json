@@ -204,6 +204,42 @@
           }
         }
       }
+    },
+    {
+      "run_id": "26655175044",
+      "run_number": 11,
+      "run_url": "https://github.com/lilt/liltbench-tasks/actions/runs/26655175044",
+      "iterations_configured": 15,
+      "models": [
+        "vertex_ai/claude-opus-4-6"
+      ],
+      "tasks": [
+        "ko-cp949-encoding-repair"
+      ],
+      "task_metadata": {
+        "ko-cp949-encoding-repair": {
+          "category": "Interaction with environment",
+          "subcategory": "Encodings",
+          "language": "ko",
+          "difficulty": "medium",
+          "author_name": "LILT"
+        }
+      },
+      "results": {
+        "ko-cp949-encoding-repair": {
+          "vertex_ai/claude-opus-4-6": {
+            "passes": 15,
+            "total": 15,
+            "pass_rate": 100.0,
+            "mean_reward": 1.0,
+            "en_passes": 15,
+            "en_total": 15,
+            "en_pass_rate": 100.0,
+            "en_mean_reward": 1.0,
+            "delta": 0.0
+          }
+        }
+      }
     }
   ]
 }
