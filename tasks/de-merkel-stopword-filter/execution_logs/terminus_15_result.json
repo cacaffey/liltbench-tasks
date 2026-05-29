@@ -1,0 +1,60 @@
+{
+    "id": "bdea2932-2371-4e13-b080-5bcc0f5ae11f",
+    "started_at": "2026-05-29T20:11:48.326960",
+    "updated_at": "2026-05-29T20:19:09.012175",
+    "finished_at": "2026-05-29T20:19:09.012175",
+    "n_total_trials": 15,
+    "stats": {
+        "n_completed_trials": 15,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "terminus-2__claude-opus-4-6__adhoc": {
+                "n_trials": 15,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "mean": 1.0
+                    }
+                ],
+                "pass_at_k": {
+                    "2": 1.0,
+                    "4": 1.0,
+                    "5": 1.0,
+                    "8": 1.0,
+                    "10": 1.0,
+                    "15": 1.0
+                },
+                "reward_stats": {
+                    "reward": {
+                        "1.0": [
+                            "de-merkel-stopword-filter__hMd5kff",
+                            "de-merkel-stopword-filter__jyCp5D5",
+                            "de-merkel-stopword-filter__H4id3YV",
+                            "de-merkel-stopword-filter__E89KxWv",
+                            "de-merkel-stopword-filter__72PqWGq",
+                            "de-merkel-stopword-filter__DeubMHd",
+                            "de-merkel-stopword-filter__RfhGrak",
+                            "de-merkel-stopword-filter__dKaKkR9",
+                            "de-merkel-stopword-filter__ZYfK6zi",
+                            "de-merkel-stopword-filter__P2eAzYV",
+                            "de-merkel-stopword-filter__BfChL7o",
+                            "de-merkel-stopword-filter__PRkzY7f",
+                            "de-merkel-stopword-filter__AGFo9Hs",
+                            "de-merkel-stopword-filter__udZeqfS",
+                            "de-merkel-stopword-filter__NifDoXt"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": 609295,
+        "n_cache_tokens": 366223,
+        "n_output_tokens": 49629,
+        "cost_usd": 2.7925477499999993
+    }
+}
