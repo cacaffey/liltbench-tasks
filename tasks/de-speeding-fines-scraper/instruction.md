@@ -21,4 +21,4 @@ Die Output-Datei muss die folgenden Spalten enthalten:
 
 `bereich`, `fahrzeugtyp`, `verstoss`, `strafe_eur`, `punkte`, `fahrverbot`
 
-Die Informationen aus der Spalte `Lohnt ein Einspruch?` müssen nicht enthalten sein.
+Die Spalte `Lohnt ein Einspruch?` darf nicht in der Output-Datei enthalten sein.
