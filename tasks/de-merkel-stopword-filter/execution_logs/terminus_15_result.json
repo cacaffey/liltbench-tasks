@@ -1,8 +1,8 @@
 {
-    "id": "bdea2932-2371-4e13-b080-5bcc0f5ae11f",
-    "started_at": "2026-05-29T20:11:48.326960",
-    "updated_at": "2026-05-29T20:19:09.012175",
-    "finished_at": "2026-05-29T20:19:09.012175",
+    "id": "fbce2062-cfcf-4c13-b9a6-0454e31dffeb",
+    "started_at": "2026-05-29T21:15:57.999148",
+    "updated_at": "2026-05-29T21:25:23.733185",
+    "finished_at": "2026-05-29T21:25:23.733185",
     "n_total_trials": 15,
     "stats": {
         "n_completed_trials": 15,
@@ -31,30 +31,30 @@
                 "reward_stats": {
                     "reward": {
                         "1.0": [
-                            "de-merkel-stopword-filter__hMd5kff",
-                            "de-merkel-stopword-filter__jyCp5D5",
-                            "de-merkel-stopword-filter__H4id3YV",
-                            "de-merkel-stopword-filter__E89KxWv",
-                            "de-merkel-stopword-filter__72PqWGq",
-                            "de-merkel-stopword-filter__DeubMHd",
-                            "de-merkel-stopword-filter__RfhGrak",
-                            "de-merkel-stopword-filter__dKaKkR9",
-                            "de-merkel-stopword-filter__ZYfK6zi",
-                            "de-merkel-stopword-filter__P2eAzYV",
-                            "de-merkel-stopword-filter__BfChL7o",
-                            "de-merkel-stopword-filter__PRkzY7f",
-                            "de-merkel-stopword-filter__AGFo9Hs",
-                            "de-merkel-stopword-filter__udZeqfS",
-                            "de-merkel-stopword-filter__NifDoXt"
+                            "de-merkel-stopword-filter__naHGGZi",
+                            "de-merkel-stopword-filter__zenqsXe",
+                            "de-merkel-stopword-filter__iL3u9oR",
+                            "de-merkel-stopword-filter__jxryiRE",
+                            "de-merkel-stopword-filter__7RSAL5Q",
+                            "de-merkel-stopword-filter__6qJrJA9",
+                            "de-merkel-stopword-filter__m5J6Bht",
+                            "de-merkel-stopword-filter__oP2F3JT",
+                            "de-merkel-stopword-filter__q9xsfiM",
+                            "de-merkel-stopword-filter__EydJcd9",
+                            "de-merkel-stopword-filter__9UrNkuV",
+                            "de-merkel-stopword-filter__DG5CmnX",
+                            "de-merkel-stopword-filter__A3svcZU",
+                            "de-merkel-stopword-filter__uYUGT6h",
+                            "de-merkel-stopword-filter__ozU9xFx"
                         ]
                     }
                 },
                 "exception_stats": {}
             }
         },
-        "n_input_tokens": 609295,
-        "n_cache_tokens": 366223,
-        "n_output_tokens": 49629,
-        "cost_usd": 2.7925477499999993
+        "n_input_tokens": 887006,
+        "n_cache_tokens": 609843,
+        "n_output_tokens": 55664,
+        "cost_usd": 3.2639240000000003
     }
 }

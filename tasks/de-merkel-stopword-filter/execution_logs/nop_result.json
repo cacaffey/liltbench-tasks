@@ -1,8 +1,8 @@
 {
-    "id": "c4456c6e-3c55-4da9-bcb7-01e0414d9f1d",
-    "started_at": "2026-05-29T20:04:59.677675",
-    "updated_at": "2026-05-29T20:05:06.350927",
-    "finished_at": "2026-05-29T20:05:06.350927",
+    "id": "dc3aff97-7776-4f21-95ac-8e5dfa015d51",
+    "started_at": "2026-05-29T21:12:16.371093",
+    "updated_at": "2026-05-29T21:12:24.022633",
+    "finished_at": "2026-05-29T21:12:24.022633",
     "n_total_trials": 1,
     "stats": {
         "n_completed_trials": 1,
@@ -24,7 +24,7 @@
                 "reward_stats": {
                     "reward": {
                         "0.0": [
-                            "de-merkel-stopword-filter__MDSKaLm"
+                            "de-merkel-stopword-filter__xReEwTM"
                         ]
                     }
                 },
