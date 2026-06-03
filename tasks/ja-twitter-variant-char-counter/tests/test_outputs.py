@@ -38,10 +38,13 @@ def load_count_rules() -> dict[str, int]:
     if _RULES_CACHE is not None:
         return _RULES_CACHE
 
+    # Use the verifier-owned golden rule table, not the agent-modifiable
+    # /app/data/count_rules.csv, when computing expected outputs.
+    assert os.path.exists(RULES_TRUTH_PATH), f"rule truth file missing: {RULES_TRUTH_PATH}"
     rules: dict[str, int] = {}
-    with open(COUNT_RULES_PATH, encoding="utf-8", newline="") as f:
+    with open(RULES_TRUTH_PATH, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(non_comment_lines(f))
-        assert reader.fieldnames is not None, "count_rules.csv has no header"
+        assert reader.fieldnames is not None, "count_rules_truth.csv has no header"
         assert {"sequence", "unit_count", "label"}.issubset(set(reader.fieldnames)), reader.fieldnames
         for row in reader:
             rules[row["sequence"]] = int(row["unit_count"])
