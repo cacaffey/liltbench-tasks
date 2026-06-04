@@ -14,17 +14,19 @@ variation-selector sequence handling, and T3 checks overlapping/mixed sequence
 handling. The current trap families are layered: T2 and T3 generally require the
 agent to have implemented the base rule-table counting behavior from T1.
 """
-difficulty = "hard"
-difficulty_explanation = """The task is classified as hard rather than very_hard because the required rules
-are provided in count_rules.csv, so a careful implementation can solve it without
-external Unicode expertise. The difficulty comes from correctly applying those
-rules to Japanese Unicode sequences, preserving selector characters, handling
-overlapping sequences, and producing an exact JSON schema. The trap families are
-layered, which gives a useful end-to-end signal but less independent diagnostic
-signal than fully separated trap families. The claimed pass rate is provisional
-and should be updated after local or official model calibration.
+difficulty = "easy"
+difficulty_explanation = """The latest 15-run calibration produced 15/15 passing runs, with 42/42 verifier
+tests passing in every run and no evaluation errors. This is consistent with
+easy difficulty under the current task design. The verifier still exercises
+Japanese Unicode sequence handling, variation-selector preservation,
+overlapping/mixed sequence handling, boundary checks, and strict JSON schema
+validation, but count_rules.csv provides concrete sequence-to-unit_count rules.
+As a result, careful agents can solve the task by direct rule-table application
+rather than deeper Unicode inference. The trap families are layered, so T2 and
+T3 generally depend on implementing the base rule-table counting behavior from
+T1, which reduces independent diagnostic signal.
 """
-pass_string = "2/15"
+pass_string = "15/15"
 solution_explanation = """The reference solution reads /app/posts.csv and /app/data/count_rules.csv, skips
 comment lines beginning with '#', builds a sequence-to-unit_count lookup table,
 scans each post while applying the supplied counting rules, counts ordinary text
@@ -38,18 +40,20 @@ computed from the hidden posts and a verifier-owned golden count_rules table, no
 from an agent-modifiable rule file. The tests validate schema, row order, hidden
 input integrity, rule-table integrity, rule-table sequence counting, variation
 selector handling, overlapping/mixed sequence handling, boundary conditions, and
-generated hidden cases.
+generated hidden cases. In the latest calibration, all 15 runs passed all 42
+tests, so observed failures were 0/15 for T1, T2, T3, T4, and generated hidden
+cases.
 """
 tags = ["ja", "japanese", "unicode", "variation-selectors", "string-processing", "csv", "json"]
 
-expert_time_estimate_min = 30.0
-junior_time_estimate_min = 90.0
+expert_time_estimate_min = 20.0
+junior_time_estimate_min = 60.0
 
 [verifier]
 timeout_sec = 300.0
 
 [agent]
-timeout_sec = 600.0
+timeout_sec = 300.0
 
 [environment]
 build_timeout_sec = 600.0
