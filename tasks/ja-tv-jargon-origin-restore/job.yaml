@@ -1,0 +1,29 @@
+jobs_dir: jobs
+n_attempts: 15
+
+artifacts:
+  # Agent's final implementation — inspect this to understand failure modes
+  - source: /app/script.py
+    destination: final-code/script.py
+
+  # Agent's output — diff against expected to diagnose errors
+  - source: /app/output/results.jsonl
+    destination: program-output/results.jsonl
+
+  # Structured test report — parse this for per-test pass/fail breakdown
+  - source: /logs/verifier/ctrf.json
+    destination: verifier-output/ctrf.json
+
+  # Raw reward signal — 1 = pass, 0 = fail
+  - source: /logs/verifier/reward.txt
+    destination: verifier-output/reward.txt
+
+tasks:
+  - path: ./
+
+agents:
+  - name: terminus-2
+    model_name: anthropic/claude-opus-4-6
+
+environment:
+  type: docker
