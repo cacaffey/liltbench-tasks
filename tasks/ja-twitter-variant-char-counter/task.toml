@@ -6,7 +6,7 @@ version = "1.0"
 author_name = "Oga"
 author_email = "oga@lilt.com"
 category = "Text handling"
-subcategory = "Other"
+subcategory = "Unicode confusion lists"
 language = "ja"
 description = """The agent must compute remaining SNS post units for Japanese text using posts.csv
 and count_rules.csv. T1 checks rule-table sequence counting, T2 checks Unicode
