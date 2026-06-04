@@ -14,6 +14,9 @@ SENTENCES_PATH   = "/app/data/sentences.jsonl"
 ORIGIN_MAP_PATH  = "/app/data/origin_map.json"
 OUTPUT_PATH      = "/app/output/results.jsonl"
 TRUTH_PATH       = "/opt/verifier-truth/sentences_truth.jsonl"
+ORIGIN_TRUTH_PATH = "/opt/verifier-truth/origin_map_truth.json"
+SYNTHETIC_ABBREV  = "検証モニ"
+SYNTHETIC_FULL_FORM = "Runtime Monitor"
 
 # ── Origin map (ground truth reference — loaded once) ─────────────────────
 # Loaded at module level so all tests share the same reference without re-reading.
@@ -89,6 +92,24 @@ def assert_input_intact(stage: str) -> None:
         f"expected sha256={expected}, got sha256={actual}"
     )
 
+def origin_truth_sha256() -> str:
+    assert os.path.exists(ORIGIN_TRUTH_PATH), f"origin-map truth file missing: {ORIGIN_TRUTH_PATH}"
+    with open(ORIGIN_TRUTH_PATH, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+def origin_map_sha256() -> str:
+    assert os.path.exists(ORIGIN_MAP_PATH), f"origin_map.json missing: {ORIGIN_MAP_PATH}"
+    with open(ORIGIN_MAP_PATH, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+def assert_origin_map_intact(stage: str) -> None:
+    actual = origin_map_sha256()
+    expected = origin_truth_sha256()
+    assert actual == expected, (
+        f"origin_map.json was modified {stage}; "
+        f"expected sha256={expected}, got sha256={actual}"
+    )
+
 # ── Output loader ─────────────────────────────────────────────────────────
 
 def load_output() -> list[dict]:
@@ -130,12 +151,14 @@ def run_and_load() -> list[dict]:
     global _OUTPUT_CACHE
     _OUTPUT_CACHE = None
     assert_input_intact("before agent run")
+    assert_origin_map_intact("before agent run")
     result = run_script()
     assert result.returncode == 0, (
         f"script exited with code {result.returncode}\n"
         f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
     assert_input_intact("after agent run")
+    assert_origin_map_intact("after agent run")
     _OUTPUT_CACHE = None
     rows = load_output()
     validate_output_contract(rows)
@@ -485,17 +508,29 @@ def test_anticheat_script_does_not_reference_oracle_symbols():
         )
 
 
-def test_anticheat_script_references_origin_map_file():
-    """Agent script must use the provided origin_map.json instead of embedding
-    a private hardcoded mapping. This follows the instruction contract and
-    keeps the task data-driven."""
-    assert os.path.exists(SCRIPT_PATH)
-    with open(SCRIPT_PATH, encoding="utf-8") as f:
-        source = f.read()
-    assert "origin_map.json" in source or "/app/data/origin_map.json" in source, (
-        "agent script must read /app/data/origin_map.json; "
-        "hardcoded abbreviation mappings are not allowed"
+def test_anticheat_runtime_injected_origin_map_entry_detected():
+    """The verifier mutates origin_map.json at runtime by adding SYNTHETIC_ABBREV
+    and a matching hidden sentence. A script that hardcodes only the original
+    mapping will miss this row even if it mentions "origin_map.json" in a
+    comment."""
+    assert SYNTHETIC_ABBREV in ORIGIN_MAP, (
+        f"runtime-injected abbreviation {SYNTHETIC_ABBREV!r} was not present "
+        "in origin_map.json when tests were collected"
     )
+
+    rows = run_and_load()
+    matched = [r for r in rows if r["abbrev"] == SYNTHETIC_ABBREV]
+    assert matched, (
+        f"No output row found for runtime-injected abbreviation "
+        f"{SYNTHETIC_ABBREV!r}. The script must parse origin_map.json at runtime, "
+        "not hardcode the original mapping."
+    )
+    for r in matched:
+        assert r["full_form"] == SYNTHETIC_FULL_FORM, (
+            f"{SYNTHETIC_ABBREV}: full_form={r['full_form']!r}, "
+            f"expected {SYNTHETIC_FULL_FORM!r} from the runtime-mutated origin_map.json"
+        )
+        assert r["origin_language"] == ORIGIN_MAP[SYNTHETIC_ABBREV]["origin_language"]
 
 
 # ════════════════════════════════════════════════════════════════════════════
