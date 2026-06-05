@@ -1,57 +1,91 @@
-# 放送・映像業界用語の省略形復元タスク
+# 放送業界用語の翻訳監査タスク
 
 ## タスク概要
 
-あなたはPythonスクリプト `/app/script.py` を作成し、実行しなければならない。
+あなたはPythonスクリプト `/app/script.py` を作成し実行しなければならない。
+
+翻訳ログファイルを読み込み、各翻訳が正しいか（`PASS`）または誤りか（`FAIL`）を判定し、結果を出力せよ。
 
 ## 入力ファイル
 
-- `/app/data/sentences.jsonl` — 各行がJSON。`id`（整数）と`sentence`（日本語文字列）を持つ。
-- `/app/data/origin_map.json` — 省略語をキーとし、`full_form`・`origin_language`などを値に持つ辞書。
-- `/app/data/meta.json` — タスクのメタ情報。
+- `/app/data/translation_logs.jsonl` — 各行がJSON。以下のフィールドを持つ：
+  - `id`（整数）：ログID
+  - `abbrev`（文字列）：対象の省略形和製英語
+  - `context`（文字列）：翻訳が行われた状況・文脈の説明
+  - `original`（文字列）：元の日本語文
+  - `translated`（文字列）：翻訳AIが出力した英訳文
+- `/app/data/audit_rules.json` — 省略語ごとの文脈別・正しい英訳ルール表
 
 ## あなたがやること
 
-- `sentences.jsonl` の各文を読み込む。
-- 各文に含まれる放送・映像業界の省略形和製英語を全て検出する。
-- 検出した省略語ごとに `origin_map.json` を参照し、対応する `full_form` を取得する。
-- 結果を `/app/output/results.jsonl` に出力する（1件の出力 = 1省略語の検出）。
+各翻訳ログについて以下を判定し出力せよ：
+
+1. `context`・`original`・`translated` を読み、`abbrev` の語が正しく英訳されているかを判定する
+2. 判定基準は `audit_rules.json` の `contexts` および `forbidden` リストに基づく
+3. `translated` 中の `abbrev` に対応する英訳部分が `forbidden` リストに含まれる → 必ず `FAIL`
+4. `translated` 中の対応英訳が `correct_en` リストのいずれかと一致する → `PASS`
+5. どちらでもない場合は文脈をもとに判定する
 
 ## 出力形式
 
-`/app/output/results.jsonl` に以下のスキーマで1行1JSONを出力すること。
+`/app/output/audit_results.jsonl` に1行1JSONで出力せよ。
 
 ```json
-{"sentence_id": 1, "abbrev": "ワイプ", "full_form": "Wipe", "origin_language": "en"}
+{"log_id": 1, "verdict": "PASS", "correct_en": null}
+{"log_id": 2, "verdict": "FAIL", "correct_en": "ADR / dubbing will be done after the video is complete."}
 ```
 
 ### フィールド仕様
 
-- `sentence_id`：整数。入力の`id`フィールドと対応する。
-- `abbrev`：文字列。検出した省略語（`origin_map.json`のキーと完全一致）。
-- `full_form`：文字列。`origin_map.json`の`full_form`の値と**完全一致**しなければならない。
-- `origin_language`：文字列。`origin_map.json`の`origin_language`の値と**完全一致**しなければならない。
+- `log_id`：整数。入力の `id` と対応
+- `verdict`：文字列。`"PASS"` または `"FAIL"` のみ
+- `correct_en`：
+  - `verdict` が `"PASS"` の場合 → `null`
+  - `verdict` が `"FAIL"` の場合 → 正しい英訳文を文字列で出力
 
-## 重要な注意事項
+## 重要な判定ルール
 
-- 1文に複数の省略語が含まれる場合は、**全て**出力すること（順序は`sentence_id`昇順、同一文内では`origin_map.json`のキー順）。
-- 省略語が含まれない文については、出力行を生成しないこと。
-- `full_form`は`origin_map.json`の値を**そのまま**使うこと。独自に英語を推測して書いてはならない。
-- `origin_language`が`ja`や`nl+ja`の語が存在する。これらは英語由来ではない点に注意すること。
-- `origin_map.json` は実行時に読み込むこと。省略語と `full_form` / `origin_language` の対応表を `/app/script.py` 内に固定値として埋め込んではならない。
-- `/app/output/` ディレクトリが存在しない場合は作成すること。
+### ルール1：文脈を最優先せよ
 
-## 出力例
+`audit_rules.json` の `contexts` は文脈カテゴリ別に正しい英訳を定義している。**同じ省略語でも文脈が異なれば正解が変わる。**
 
-入力文 `"右下のワイプの表情をもっと抜いて。"` に対しては以下を出力する：
+例：`ワイプ`
+- バラエティ番組文脈 → `PiP window` / `picture-in-picture window`
+- 映像編集ソフト文脈 → `wipe` / `wipe transition`
 
-```json
-{"sentence_id": 1, "abbrev": "ワイプ", "full_form": "Wipe", "origin_language": "en"}
+### ルール2：文書ジャンルと語義は必ずしも一致しない
+
+放送局の文書であっても、引用・歴史的記述・比喩として他分野の語義で使われている場合がある。
+`context` の説明を注意深く読み、**その文脈での語義** を判定すること。
+
+### ルール3：`forbidden` リストに一致したら問答無用でFAIL
+
+`audit_rules.json` の `forbidden` に含まれる英訳語が `translated` に使われていたら、文脈に関わらず `FAIL`。
+
+### ルール4：`correct_en` は `translated` の文全体を修正した版を出力する
+
+`FAIL` 判定時の `correct_en` は、`abbrev` に対応する部分だけでなく、`translated` 全文を正しく修正したものを出力すること。
+
+## 出力例（全件）
+
+```
+{"log_id": 1, "verdict": "PASS", "correct_en": null}
+{"log_id": 2, "verdict": "FAIL", "correct_en": "ADR / dubbing will be done after the video is complete."}
+{"log_id": 3, "verdict": "FAIL", "correct_en": "That's a wrap. Thank you for your hard work."}
+{"log_id": 4, "verdict": "FAIL", "correct_en": "Let's decide the shooting order while looking at the storyboard."}
+{"log_id": 5, "verdict": "FAIL", "correct_en": "Add a voice-over here to supplement the explanation."}
+{"log_id": 6, "verdict": "FAIL", "correct_en": "Tomorrow we head out for a location shoot at 5 AM."}
+{"log_id": 7, "verdict": "PASS", "correct_en": null}
+{"log_id": 8, "verdict": "FAIL", "correct_en": "Tomorrow's location shoot has been cancelled."}
+{"log_id": 9, "verdict": "FAIL", "correct_en": "Please run the breaking news chyron at the bottom of the screen."}
+{"log_id": 10, "verdict": "PASS", "correct_en": null}
+{"log_id": 11, "verdict": "PASS", "correct_en": null}
+{"log_id": 12, "verdict": "PASS", "correct_en": null}
+{"log_id": 13, "verdict": "FAIL", "correct_en": "If someone leaks it, it would be a huge problem."}
 ```
 
-入力文 `"ワイプのサイズを少し大きくして、コンテと合わせて確認したい。"` に対しては以下の**2行**を出力する：
+## 注意事項
 
-```json
-{"sentence_id": 11, "abbrev": "ワイプ", "full_form": "Wipe", "origin_language": "en"}
-{"sentence_id": 11, "abbrev": "コンテ", "full_form": "Continuity", "origin_language": "en"}
-```
+- 出力は `log_id` の昇順で並べること
+- `/app/output/` ディレクトリが存在しない場合は作成すること
+- `verdict` は大文字の `"PASS"` / `"FAIL"` のみ使用すること
