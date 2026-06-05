@@ -61,7 +61,7 @@ For each cluster, compute:
 - `end_id`: the largest `log_id` in the cluster.
 - `size`: number of entries in the cluster, calculated as `end_id - start_id + 1`.
 - `fail_count`: number of `FAIL` entries in the cluster.
-- `fail_rate`: `fail_count / size`, rounded to 2 decimal places.
+- `fail_rate`: `fail_count / size`, rounded with Python `round(x, 2)`.
 - `dominant_trap_type`: the most frequent `trap_type` value among `FAIL` entries in the cluster. If the field is absent, use `"none"`.
 
 ### Step 3: Generate an Abbreviation-Level Quality Report
@@ -70,7 +70,7 @@ Group all entries by `abbrev`. For each abbreviation, compute:
 
 - `total`: total number of entries for that abbreviation.
 - `fail_count`: number of `FAIL` entries for that abbreviation.
-- `fail_rate`: `fail_count / total`, rounded to 2 decimal places.
+- `fail_rate`: `fail_count / total`, rounded with Python `round(x, 2)`.
 
 Sort the report by `fail_rate` in descending order. If two abbreviations have the same `fail_rate`, sort them by `abbrev` in ascending order.
 

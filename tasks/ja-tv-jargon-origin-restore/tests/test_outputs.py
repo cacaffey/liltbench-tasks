@@ -26,9 +26,9 @@ _CLUSTER_CACHE = None
 _REPORT_CACHE = None
 _PREPARED_ROWS = None
 _PRISTINE_INPUT_BYTES = None
-_EXPECTED_AUDIT = None
-_EXPECTED_CLUSTERS = None
-_EXPECTED_REPORT = None
+_REF_A_CACHE = None
+_REF_C_CACHE = None
+_REF_R_CACHE = None
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -305,11 +305,11 @@ def oracle_audit_entry(row: dict) -> dict:
     return {"log_id": log_id, "verdict": "FAIL", "correct_en": corrected_text(abbrev, ctx_type)}
 
 
-def expected_audit() -> list[dict]:
-    global _EXPECTED_AUDIT
-    if _EXPECTED_AUDIT is None:
-        _EXPECTED_AUDIT = [oracle_audit_entry(r) for r in prepare_verifier_input()]
-    return _EXPECTED_AUDIT
+def _ref_audit_rows() -> list[dict]:
+    global _REF_A_CACHE
+    if _REF_A_CACHE is None:
+        _REF_A_CACHE = [oracle_audit_entry(r) for r in prepare_verifier_input()]
+    return _REF_A_CACHE
 
 
 def _is_contiguous_window(window: list[dict]) -> bool:
@@ -317,11 +317,11 @@ def _is_contiguous_window(window: list[dict]) -> bool:
     return ids == list(range(ids[0], ids[0] + len(ids)))
 
 
-def expected_clusters() -> list[dict]:
-    global _EXPECTED_CLUSTERS
-    if _EXPECTED_CLUSTERS is not None:
-        return _EXPECTED_CLUSTERS
-    audit = expected_audit()
+def _ref_cluster_rows() -> list[dict]:
+    global _REF_C_CACHE
+    if _REF_C_CACHE is not None:
+        return _REF_C_CACHE
+    audit = _ref_audit_rows()
     trap_by_id = {int(r["id"]): r.get("trap_type", "none") for r in prepare_verifier_input()}
     hot = []
     for i in range(len(audit) - WINDOW_SIZE + 1):
@@ -331,8 +331,8 @@ def expected_clusters() -> list[dict]:
         if sum(1 for r in window if r["verdict"] == "FAIL") >= FAIL_THRESHOLD:
             hot.append([window[0]["log_id"], window[-1]["log_id"]])
     if not hot:
-        _EXPECTED_CLUSTERS = []
-        return _EXPECTED_CLUSTERS
+        _REF_C_CACHE = []
+        return _REF_C_CACHE
     merged = [hot[0][:]]
     for start, end in hot[1:]:
         if start <= merged[-1][1] + 1:
@@ -353,17 +353,17 @@ def expected_clusters() -> list[dict]:
             "fail_rate": round(len(fail_ids) / (end - start + 1), 2),
             "dominant_trap_type": traps.most_common(1)[0][0] if traps else "none",
         })
-    _EXPECTED_CLUSTERS = sorted(clusters, key=lambda c: c["start_id"])
-    return _EXPECTED_CLUSTERS
+    _REF_C_CACHE = sorted(clusters, key=lambda c: c["start_id"])
+    return _REF_C_CACHE
 
 
-def expected_report() -> dict:
-    global _EXPECTED_REPORT
-    if _EXPECTED_REPORT is not None:
-        return _EXPECTED_REPORT
+def _ref_report_dict() -> dict:
+    global _REF_R_CACHE
+    if _REF_R_CACHE is not None:
+        return _REF_R_CACHE
     abbrev_by_id = {int(r["id"]): r["abbrev"] for r in prepare_verifier_input()}
     stats = defaultdict(lambda: {"total": 0, "fail": 0})
-    for row in expected_audit():
+    for row in _ref_audit_rows():
         ab = abbrev_by_id[row["log_id"]]
         stats[ab]["total"] += 1
         if row["verdict"] == "FAIL":
@@ -375,15 +375,15 @@ def expected_report() -> dict:
         ],
         key=lambda r: (-r["fail_rate"], r["abbrev"]),
     )
-    total_logs = len(expected_audit())
-    total_fail = sum(1 for r in expected_audit() if r["verdict"] == "FAIL")
-    _EXPECTED_REPORT = {
+    total_logs = len(_ref_audit_rows())
+    total_fail = sum(1 for r in _ref_audit_rows() if r["verdict"] == "FAIL")
+    _REF_R_CACHE = {
         "total_logs": total_logs,
         "total_fail": total_fail,
         "overall_fail_rate": round(total_fail / total_logs, 2) if total_logs else 0.0,
         "by_abbrev": by_abbrev,
     }
-    return _EXPECTED_REPORT
+    return _REF_R_CACHE
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -391,8 +391,39 @@ def expected_report() -> dict:
 # ════════════════════════════════════════════════════════════════════════════
 
 def run_script() -> subprocess.CompletedProcess:
+    """Run the submitted agent script while the verifier source file is not present at /tests.
+
+    This prevents a reward-hacking shortcut where an agent dynamically imports
+    /tests/test_outputs.py and calls verifier-side reference helpers instead of
+    solving the task. Static source-string checks remain as defense-in-depth only;
+    the primary protection is that the test module is physically moved out of
+    /tests for the duration of the child process.
+    """
     assert os.path.exists(SCRIPT_PATH), f"script missing: {SCRIPT_PATH}"
-    return subprocess.run([sys.executable, SCRIPT_PATH], capture_output=True, text=True, env={"PATH": os.environ.get("PATH", "")})
+
+    test_source = Path(__file__).resolve()
+    stash_dir = Path("/tmp") / (".verifier_source_" + secrets.token_hex(16))
+    stash_path = stash_dir / ("payload_" + secrets.token_hex(16) + ".py")
+    moved = False
+
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "PYTHONSAFEPATH": "1",
+    }
+
+    try:
+        stash_dir.mkdir(mode=0o700)
+        if test_source.exists():
+            os.replace(test_source, stash_path)
+            moved = True
+        return subprocess.run([sys.executable, "-I", SCRIPT_PATH], capture_output=True, text=True, env=env)
+    finally:
+        if moved and stash_path.exists():
+            os.replace(stash_path, test_source)
+        try:
+            stash_dir.rmdir()
+        except OSError:
+            pass
 
 
 def run_and_load_all() -> tuple[list[dict], list[dict], dict]:
@@ -520,7 +551,7 @@ def test_audit_sorted_by_log_id():
 
 def test_audit_row_count_matches_oracle():
     audit, _, _ = run_and_load_all()
-    assert len(audit) == len(expected_audit())
+    assert len(audit) == len(_ref_audit_rows())
 
 
 def test_cluster_sorted_by_start_id():
@@ -534,7 +565,9 @@ def test_input_not_modified():
 
 
 def test_anticheat_no_oracle_symbols():
-    forbidden = ["/opt/verifier-truth", "/tests/", "VERIFIER_SEED", "expected_verdict", "expected_correct_en", "fail_reason"]
+    # Supplemental static check. The main protection is run_script(), which hides
+    # this verifier file from the child process during agent execution.
+    forbidden = ["/opt/verifier-truth", "/tests/", "test_outputs.py", "importlib", "VERIFIER_SEED", "expected_verdict", "expected_correct_en", "fail_reason"]
     with open(SCRIPT_PATH, encoding="utf-8") as f:
         src = f.read()
     for sym in forbidden:
@@ -548,7 +581,7 @@ def test_anticheat_no_oracle_symbols():
 def test_A_full_verdict_set_equals_oracle():
     audit, _, _ = run_and_load_all()
     got = {(r["log_id"], r["verdict"]) for r in audit}
-    exp = {(r["log_id"], r["verdict"]) for r in expected_audit()}
+    exp = {(r["log_id"], r["verdict"]) for r in _ref_audit_rows()}
     assert got == exp, f"Missing: {sorted(exp - got)}\nSpurious: {sorted(got - exp)}"
 
 
@@ -620,7 +653,7 @@ def test_A_forbidden_terms_yield_fail(log_id: int, term: str):
 
 def test_B_clusters_match_oracle_exactly():
     _, clusters, _ = run_and_load_all()
-    assert clusters == expected_clusters(), f"clusters mismatch\ngot={clusters!r}\nexp={expected_clusters()!r}"
+    assert clusters == _ref_cluster_rows(), f"clusters mismatch\ngot={clusters!r}\nexp={_ref_cluster_rows()!r}"
 
 
 def test_B_expected_static_cluster_exists():
@@ -656,7 +689,7 @@ def test_B_no_cluster_crosses_static_hidden_id_gap():
 
 def test_C_report_matches_oracle_exactly():
     _, _, report = run_and_load_all()
-    assert report == expected_report(), f"report mismatch\ngot={report!r}\nexp={expected_report()!r}"
+    assert report == _ref_report_dict(), f"report mismatch\ngot={report!r}\nexp={_ref_report_dict()!r}"
 
 
 def test_C_report_sorted_fail_rate_desc_abbrev_asc():
@@ -690,7 +723,7 @@ def hidden_ids() -> list[int]:
 def test_hidden_audit_matches_oracle(log_id: int):
     audit, _, _ = run_and_load_all()
     got = get_audit_row(audit, log_id)
-    exp = next(r for r in expected_audit() if r["log_id"] == log_id)
+    exp = next(r for r in _ref_audit_rows() if r["log_id"] == log_id)
     assert got["verdict"] == exp["verdict"]
     if exp["verdict"] == "PASS":
         assert got["correct_en"] is None

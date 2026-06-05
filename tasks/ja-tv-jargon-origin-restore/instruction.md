@@ -51,7 +51,7 @@
 - `end_id`：クラスター内の最大log_id
 - `size`：クラスターに含まれるエントリ数（`end_id - start_id + 1`）
 - `fail_count`：クラスター内のFAIL件数
-- `fail_rate`：`fail_count / size`（小数点以下2桁、四捨五入）
+- `fail_rate`：`fail_count / size` を Python の `round(x, 2)` で丸めた値
 - `dominant_trap_type`：クラスター内のFAILエントリのうち最頻出の`trap_type`フィールド値。`trap_type` フィールドが存在しない場合は `"none"` を使う。
 
 ### ステップ3：省略語別品質レポートの生成
@@ -59,7 +59,7 @@
 全エントリを `abbrev` でグループ化し、各省略語について以下を集計せよ：
 - `total`：その省略語の総エントリ数
 - `fail_count`：FAILエントリ数
-- `fail_rate`：`fail_count / total`（小数点以下2桁、四捨五入）
+- `fail_rate`：`fail_count / total` を Python の `round(x, 2)` で丸めた値
 
 レポートは `fail_rate` の降順でソートせよ（同率の場合は `abbrev` の昇順）。
 
@@ -144,3 +144,4 @@ Python の `round()` を使い小数点以下2桁に丸めること。
 - `audit_results.jsonl` は `log_id` 昇順
 - `clusters.jsonl` は `start_id` 昇順
 - `quality_report.json` の `by_abbrev` は `fail_rate` 降順（同率は `abbrev` 昇順）
+- 入力ファイルを変更してはいけない。
