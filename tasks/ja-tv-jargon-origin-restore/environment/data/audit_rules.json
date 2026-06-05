@@ -57,7 +57,7 @@
       "tv_shoot":       { "correct_en": ["location shoot", "on-location filming", "location filming"], "note": "屋外・現地撮影" },
       "location_scouting":{ "correct_en": ["location scouting", "recce", "scout"],     "note": "ロケハン文脈ではlocation scoutingまたはrecce" }
     },
-    "forbidden": ["location", "loca", "loke"]
+    "forbidden": ["loca", "loke"]
   },
   "オフコメ": {
     "contexts": {

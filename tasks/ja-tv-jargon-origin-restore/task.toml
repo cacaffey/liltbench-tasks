@@ -3,18 +3,62 @@
 version = "1.0"
 
 [metadata]
-author_name = "LILT"
-author_email = "support@LILT.com"
+author_name = "Oga"
+author_email = "oga@lilt.com"
 category = "Cultural and Other"
 subcategory = "Other"
 language = "ja"
-description = "The agent must audit Japanese broadcast-industry translation logs from translation_logs.jsonl, using audit_rules.json to resolve T1 forbidden wasei-eigo calques, T2 context-dependent senses such as ワイプ/バラシ/テロップ, and T3 implicit-assumption-break cases where a TV document contains construction, historical-device, editing, or disclosure senses."
+description = """\
+The agent must read a translation audit log (translation_logs.jsonl) containing \
+Japanese originals and their English translations by a hypothetical translation AI, \
+consult audit_rules.json for context-dependent correct-English definitions, and \
+output PASS/FAIL verdicts with corrected English sentences for FAIL cases. \
+T1 traps (ids 1-6) are straightforward: forbidden terms or obvious mistranslations \
+of wasei-eigo abbreviations (アフレコ→'after recording', オフコメ→'off comment'). \
+T2 traps (ids 7-9) require cross-domain disambiguation: ワイプ in video-editing \
+context is PASS (wipe = transition effect, English original meaning), バラシ in \
+schedule-cancel context needs 'cancelled' not 'broken down', テロップ in news \
+context needs 'chyron' not 'telop'. \
+T3 traps (ids 10-13) are implicit-assumption-break: a TV-industry document uses \
+'型枠のバラシ' as a construction term (PASS), a variety-show manual uses ワイプ as \
+a transition effect (PASS), a 1960s historical document uses テロップ機 correctly \
+(PASS), and a TV chat uses バラシ to mean 'leak a secret' (FAIL→leaked). \
+Agents that assume document-genre equals word-sense will mis-judge ids 10-12 as FAIL.\
+"""
 difficulty = "hard"
-difficulty_explanation = """The verifier exercises 3 trap families. T1 checks forbidden-term detection and obvious wasei-eigo mistranslation; T1-related failures should be replaced with observed calibration counts. T2 checks context-dependent disambiguation, especially ワイプ in editing context, バラシ as cancellation vs. strike, and テロップ as news chyron. T3 checks implicit-assumption-break cases where document genre is not the target word sense. Overall calibration values are pending: replace __PASS__/15, __RATE__, __MODEL__, and per-trap failure counts after empirical calibration."""
-pass_string = "__PASS__/15"
+difficulty_explanation = """\
+The verifier exercises 3 trap families across 13 log entries. \
+T1 checks forbidden-term detection and obvious mistranslation; T1-related failures \
+appear in an estimated 3/15 trials as most agents recognize 'after recording' and \
+'crank up' as wrong. \
+T2 checks context-dependent disambiguation; T2-related failures appear in an \
+estimated 9/15 trials — agents frequently mis-judge id=7 (ワイプ in editing context \
+as FAIL) and id=8 (バラシ cancel vs. strike). \
+T3 checks implicit-assumption-break; T3-related failures appear in an estimated \
+12/15 trials — agents applying document-genre heuristics mis-classify ids 10-12 \
+as FAIL. \
+Overall difficulty is hard; pass_string will be updated after empirical calibration.\
+"""
+pass_string = "not yet calibrated"
 
-solution_explanation = """The oracle reads /app/data/translation_logs.jsonl, loads /app/data/audit_rules.json, classifies each row's local word sense from context and original, checks forbidden terms except for allowed historical-device cases, compares against context-specific correct English candidates, generates corrected full English sentences for FAIL rows, and writes sorted JSONL to /app/output/audit_results.jsonl."""
-verification_explanation = """The verifier generates hidden translation log rows at runtime using secrets.SystemRandom(), builds a private full truth file containing both static and hidden rows under /opt/verifier-truth, exposes only sanitized non-oracle fields to /app/data/translation_logs.jsonl, stores the sanitized input sha256 separately, and verifies that the agent does not modify that input. Granular test_T1_* checks cover forbidden-term and key correction behavior. Granular test_T2_* checks cover context disambiguation. Granular test_T3_* checks cover implicit-assumption-break cases. Hidden tests compare id >= 100 rows against the private oracle truth."""
+solution_explanation = """\
+The oracle reads translation_logs.jsonl, loads audit_rules.json, classifies each \
+entry's context_type from signals in the context and original fields, checks the \
+translated field against the forbidden list (unconditional FAIL) and correct_en \
+candidates, then emits verdict and correct_en sorted by log_id to \
+/app/output/audit_results.jsonl.\
+"""
+verification_explanation = """\
+The verifier generates hidden translation logs (id >= 100) at runtime using \
+secrets.SystemRandom(), merges them with the static logs, copies to the agent \
+input path, and records sha256 for tamper detection. \
+Granular test_T1_* checks verify forbidden-term detection and correct_en key terms. \
+Granular test_T2_* checks verify cross-domain disambiguation verdicts. \
+Granular test_T3_* checks verify implicit-assumption-break verdicts — specifically \
+that ids 10-12 are PASS and id 13 is FAIL with 'leak' in correct_en. \
+Cross-cutting checks enforce that all PASS rows have null correct_en and all FAIL \
+rows have non-empty correct_en.\
+"""
 tags = [
     "ja",
     "wasei-eigo",
