@@ -21,8 +21,6 @@ Each line is a JSON object. Each object contains the following fields:
 | `context` | string | Description of the situation or context in which the translation was made. |
 | `original` | string | The original Japanese sentence. |
 | `translated` | string | The English translation produced by a hypothetical translation AI. |
-| `expected_verdict` | string | Evaluation metadata. Do not use this field to decide your answer. |
-| `expected_correct_en` | string or null | Evaluation metadata. Do not use this field to decide your answer. |
 
 ### `/app/data/audit_rules.json`
 
@@ -171,3 +169,5 @@ Use Python's `round()` behavior to round `fail_rate` values to 2 decimal places.
 - `clusters.jsonl` must be sorted by `start_id` in ascending order.
 - `quality_report.json` → `by_abbrev` must be sorted by `fail_rate` descending; ties must be sorted by `abbrev` ascending.
 - Do not modify any input files.
+- `correct_en` must be a concise corrected English sentence for the specific context. Do not list unrelated candidate translations.
+

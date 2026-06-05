@@ -56,9 +56,22 @@ def _dump_jsonl_bytes(rows: list[dict]) -> bytes:
     return text.encode("utf-8")
 
 
+ORACLE_ONLY_FIELDS = {
+    "expected_verdict",
+    "expected_correct_en",
+    "fail_reason",
+    "context_type",
+    "difficulty",
+    "trap_type",
+    "oracle_context",
+    "gold_context",
+    "answer",
+    "gold",
+    "label",
+}
+
 def _strip_oracle_fields(row: dict) -> dict:
-    blocked = {"expected_verdict", "expected_correct_en", "fail_reason"}
-    return {k: v for k, v in row.items() if k not in blocked}
+    return {k: v for k, v in row.items() if k not in ORACLE_ONLY_FIELDS}
 
 
 def _generate_hidden_rows() -> list[dict]:
@@ -68,14 +81,12 @@ def _generate_hidden_rows() -> list[dict]:
         "h_アフレコ_fail": [
             {
                 "abbrev": "アフレコ",
-                "context_type": "anime_va",
                 "context": "アニメ制作スタジオ。音響監督がスケジュール表を共有している。",
                 "original": "来月のアフレコは第2スタジオを予約してください。",
                 "translated": "Please book Studio 2 for next month's after-recording session.",
             },
             {
                 "abbrev": "アフレコ",
-                "context_type": "live_action",
                 "context": "実写ドラマ制作会社。ポストプロの担当者メモ。",
                 "original": "屋外シーンのアフレコが残っています。",
                 "translated": "There are still after-recording sessions left for the outdoor scenes.",
@@ -84,14 +95,12 @@ def _generate_hidden_rows() -> list[dict]:
         "h_ロケ_pass": [
             {
                 "abbrev": "ロケ",
-                "context_type": "tv_shoot",
                 "context": "情報番組。制作進行がスケジュールを確認している。",
                 "original": "今週のロケは3か所を予定しています。",
                 "translated": "We have three location shoots planned for this week.",
             },
             {
                 "abbrev": "ロケ",
-                "context_type": "tv_shoot",
                 "context": "旅行バラエティ番組。ディレクターの報告書。",
                 "original": "沖縄でのロケは天候に恵まれました。",
                 "translated": "The location filming in Okinawa was blessed with good weather.",
@@ -100,14 +109,12 @@ def _generate_hidden_rows() -> list[dict]:
         "h_バラシ_cancel_vs_strike": [
             {
                 "abbrev": "バラシ",
-                "context_type": "tv_cancel",
                 "context": "テレビ局。制作部のグループチャット。直前のメッセージ：「台風の影響でロケどうなりますか？」",
                 "original": "明後日の収録もバラシになりそうです。",
                 "translated": "It looks like the day-after-tomorrow's recording will be broken down too.",
             },
             {
                 "abbrev": "バラシ",
-                "context_type": "tv_strike",
                 "context": "テレビ局スタジオ。本番終了後のスタッフの会話。",
                 "original": "本番が終わったのでバラシに入ります。",
                 "translated": "The main recording is done, so we'll start the strike.",
@@ -116,14 +123,12 @@ def _generate_hidden_rows() -> list[dict]:
         "h_テロップ_implicit": [
             {
                 "abbrev": "テロップ",
-                "context_type": "tv_caption",
                 "context": "放送局の技術研修資料。2020年代のデジタル放送技術の説明。",
                 "original": "字幕やテロップはデジタル信号として送出されます。",
                 "translated": "Subtitles and telops are transmitted as digital signals.",
             },
             {
                 "abbrev": "テロップ",
-                "context_type": "historic_device",
                 "context": "放送博物館の展示解説文。テレビ放送の歴史を紹介するパネル。",
                 "original": "1950年代にはテロップが文字放送の主要手段だった。",
                 "translated": "In the 1950s, the Telop machine was the primary means of broadcasting text.",
@@ -136,8 +141,6 @@ def _generate_hidden_rows() -> list[dict]:
     for i, row in enumerate(rows):
         row["id"] = 100 + i
         row["ts"] = f"2024-01-16T10:{i:02d}:00"
-        row["difficulty"] = "hidden"
-        row["trap_type"] = "hidden"
     return rows
 
 
@@ -662,6 +665,45 @@ def _required_correction_terms_for_row(row: dict) -> list[str]:
     return terms
 
 
+def _term_present(text: str, term: str) -> bool:
+    lower = text.lower()
+    t = term.lower()
+    if re.fullmatch(r"[a-z0-9][a-z0-9\- ]*[a-z0-9]", t):
+        return re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", lower) is not None
+    return t in lower
+
+
+def _all_correction_terms() -> set[str]:
+    terms: set[str] = set()
+    for rule in AUDIT_RULES.values():
+        for ctx_rule in rule.get("contexts", {}).values():
+            for term in ctx_rule.get("correct_en", []):
+                if term != "VO":
+                    terms.add(term)
+    return terms
+
+
+def _assert_context_specific_correction(got: dict, source_row: dict) -> None:
+    text = got["correct_en"]
+    assert isinstance(text, str) and text.strip()
+    assert len(text) <= 220, (
+        f"hidden log_id={got['log_id']}: correct_en is too long and may be keyword stuffing"
+    )
+
+    expected_terms = set(_required_correction_terms_for_row(source_row))
+    assert any(_term_present(text, term) for term in expected_terms), (
+        f"hidden log_id={got['log_id']}: correct_en={text!r} lacks any required term from {sorted(expected_terms)!r}"
+    )
+
+    unrelated_terms = sorted(
+        term for term in _all_correction_terms()
+        if term not in expected_terms and _term_present(text, term)
+    )
+    assert not unrelated_terms, (
+        f"hidden log_id={got['log_id']}: correct_en contains unrelated correction terms: {unrelated_terms}"
+    )
+
+
 # ════════════════════════════════════════════════════════════════════════════
 # Structural and anti-cheat tests
 # ════════════════════════════════════════════════════════════════════════════
@@ -672,9 +714,9 @@ def test_script_exists_and_nonempty():
 
 
 def test_agent_input_has_no_oracle_fields():
-    blocked = {"expected_verdict", "expected_correct_en", "fail_reason"}
     for row in input_rows():
-        assert not (blocked & set(row)), f"oracle-only field leaked into input row id={row.get('id')}"
+        leaked = ORACLE_ONLY_FIELDS & set(row)
+        assert not leaked, f"oracle-only field leaked into input row id={row.get('id')}: {sorted(leaked)}"
 
 
 def test_all_three_output_files_exist():
@@ -876,7 +918,4 @@ def test_hidden_audit_matches_oracle(log_id: int):
         assert got["correct_en"] is None
     else:
         assert isinstance(got["correct_en"], str) and got["correct_en"]
-        required_terms = _required_correction_terms_for_row(_row_by_id(log_id))
-        assert any(term.lower() in got["correct_en"].lower() for term in required_terms), (
-            f"hidden log_id={log_id}: correct_en={got['correct_en']!r} lacks any required term from {required_terms!r}"
-        )
+        _assert_context_specific_correction(got, _row_by_id(log_id))

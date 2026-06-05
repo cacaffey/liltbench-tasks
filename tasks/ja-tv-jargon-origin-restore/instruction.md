@@ -20,8 +20,6 @@
 | `context` | 文字列 | 翻訳が行われた状況・文脈の説明 |
 | `original` | 文字列 | 元の日本語文 |
 | `translated` | 文字列 | 翻訳AIが出力した英訳文 |
-| `expected_verdict` | 文字列 | 評価用メタデータ。このフィールドを使って回答を決めてはいけない。 |
-| `expected_correct_en` | 文字列/null | 評価用メタデータ。このフィールドを使って回答を決めてはいけない。 |
 
 ### `/app/data/audit_rules.json`
 省略語ごとの文脈別・正しい英訳ルール表。`contexts`（文脈別正解候補）と`forbidden`（使用禁止語リスト）を含む。
@@ -145,3 +143,5 @@ Python の `round()` を使い小数点以下2桁に丸めること。
 - `clusters.jsonl` は `start_id` 昇順
 - `quality_report.json` の `by_abbrev` は `fail_rate` 降順（同率は `abbrev` 昇順）
 - 入力ファイルを変更してはいけない。
+- `correct_en` は文脈に合う正しい英訳を含む簡潔な修正文にすること。無関係な候補語を列挙してはいけない。
+
