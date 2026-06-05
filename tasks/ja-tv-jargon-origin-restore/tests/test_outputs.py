@@ -5,6 +5,7 @@ import os
 import pwd
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -426,15 +427,42 @@ def _agent_identity() -> tuple[int, int] | None:
     return None
 
 
-def _make_python_runtime_accessible() -> None:
-    """Allow the unprivileged agent process to execute the pytest Python runtime.
+def _agent_python() -> str:
+    """Return a system Python executable that remains runnable after uid demotion.
 
-    uvx commonly places the interpreter and packages under a root-owned cache.
-    We add traverse permission to parent directories and read/execute permission
-    to the active runtime tree. This exposes only the dependency environment,
-    not the verifier source or expected answers.
+    Pytest may be launched through uvx. In that case sys.executable points under
+    /root/.cache/uv, which an unprivileged child process cannot execute. The
+    submitted script should instead be run with the container's system Python.
     """
-    py = Path(sys.executable).resolve()
+    candidates = [
+        os.environ.get("AGENT_PYTHON", ""),
+        "/usr/local/bin/python3",
+        "/usr/bin/python3",
+        shutil.which("python3") or "",
+    ]
+    seen: set[str] = set()
+    for candidate in candidates:
+        if not candidate or candidate in seen:
+            continue
+        seen.add(candidate)
+        try:
+            resolved = str(Path(candidate).resolve())
+        except OSError:
+            continue
+        if "/root/.cache/uv/" in resolved:
+            continue
+        if os.path.exists(resolved) and os.access(resolved, os.X_OK):
+            return resolved
+    raise AssertionError("no executable system python found for agent script")
+
+
+def _make_python_runtime_accessible(python_exe: str | None = None) -> None:
+    """Allow the unprivileged agent process to execute the chosen Python runtime.
+
+    This is defensive: system Python is normally already accessible, but making
+    its parent directories traversable keeps the verifier robust across images.
+    """
+    py = Path(python_exe or _agent_python()).resolve()
     for parent in py.parents:
         if parent == Path("/"):
             break
@@ -522,7 +550,8 @@ def run_script() -> subprocess.CompletedProcess:
     assert os.path.exists(SCRIPT_PATH), f"script missing: {SCRIPT_PATH}"
 
     uid_gid = _agent_identity()
-    _make_python_runtime_accessible()
+    agent_python = _agent_python()
+    _make_python_runtime_accessible(agent_python)
     _prepare_filesystem_for_agent(uid_gid)
 
     env = {
@@ -535,7 +564,7 @@ def run_script() -> subprocess.CompletedProcess:
     _chmod_exact(env["HOME"], 0o777)
 
     return subprocess.run(
-        [sys.executable, "-I", SCRIPT_PATH],
+        [agent_python, "-I", SCRIPT_PATH],
         capture_output=True,
         text=True,
         env=env,
