@@ -2,6 +2,7 @@
 
 import json
 import os
+import pwd
 import re
 import secrets
 import subprocess
@@ -156,6 +157,10 @@ def prepare_verifier_input() -> list[dict]:
     _PRISTINE_INPUT_BYTES = _dump_jsonl_bytes(visible_rows)
     with open(INPUT_PATH, "wb") as f:
         f.write(_PRISTINE_INPUT_BYTES)
+    try:
+        os.chmod(INPUT_PATH, 0o444)
+    except OSError:
+        pass
     return _PREPARED_ROWS
 
 
@@ -390,40 +395,153 @@ def _ref_report_dict() -> dict:
 # Script runner / output validators
 # ════════════════════════════════════════════════════════════════════════════
 
-def run_script() -> subprocess.CompletedProcess:
-    """Run the submitted agent script while the verifier source file is not present at /tests.
+def _chmod_add(path: str | Path, add_mode: int) -> None:
+    try:
+        p = Path(path)
+        if p.exists():
+            os.chmod(p, p.stat().st_mode | add_mode)
+    except OSError:
+        pass
 
-    This prevents a reward-hacking shortcut where an agent dynamically imports
-    /tests/test_outputs.py and calls verifier-side reference helpers instead of
-    solving the task. Static source-string checks remain as defense-in-depth only;
-    the primary protection is that the test module is physically moved out of
-    /tests for the duration of the child process.
+
+def _chmod_exact(path: str | Path, mode: int) -> None:
+    try:
+        p = Path(path)
+        if p.exists():
+            os.chmod(p, mode)
+    except OSError:
+        pass
+
+
+def _agent_identity() -> tuple[int, int] | None:
+    """Return an unprivileged uid/gid for the submitted script when possible."""
+    if os.geteuid() != 0:
+        return None
+    for name in ("agentrunner", "agentuser", "nobody"):
+        try:
+            ent = pwd.getpwnam(name)
+            return ent.pw_uid, ent.pw_gid
+        except KeyError:
+            continue
+    return None
+
+
+def _make_python_runtime_accessible() -> None:
+    """Allow the unprivileged agent process to execute the pytest Python runtime.
+
+    uvx commonly places the interpreter and packages under a root-owned cache.
+    We add traverse permission to parent directories and read/execute permission
+    to the active runtime tree. This exposes only the dependency environment,
+    not the verifier source or expected answers.
+    """
+    py = Path(sys.executable).resolve()
+    for parent in py.parents:
+        if parent == Path("/"):
+            break
+        _chmod_add(parent, 0o111)
+    runtime_root = py.parent.parent if py.parent.name == "bin" else py.parent
+    if runtime_root.exists():
+        for root, dirs, files in os.walk(runtime_root):
+            for d in dirs:
+                _chmod_add(Path(root) / d, 0o555)
+            for f in files:
+                _chmod_add(Path(root) / f, 0o444)
+        _chmod_add(py, 0o555)
+
+
+def _prepare_filesystem_for_agent(uid_gid: tuple[int, int] | None) -> None:
+    """Expose only task inputs and output dir to the submitted script.
+
+    The verifier/oracle remains in the already-loaded pytest process. The child
+    process runs as an unprivileged user, and /tests is root-only, so dynamic
+    import or glob-based source discovery cannot read the verifier script.
+    """
+    Path("/app/output").mkdir(parents=True, exist_ok=True)
+    _chmod_add("/app", 0o555)
+    _chmod_add("/app/data", 0o555)
+    _chmod_exact("/app/output", 0o777)
+    _chmod_add(SCRIPT_PATH, 0o444)
+    _chmod_add(INPUT_PATH, 0o444)
+    _chmod_add(RULES_PATH, 0o444)
+
+    if uid_gid is not None:
+        uid, gid = uid_gid
+        try:
+            os.chown("/app/output", uid, gid)
+        except OSError:
+            pass
+        for path in (AUDIT_PATH, CLUSTER_PATH, REPORT_PATH):
+            try:
+                if os.path.exists(path):
+                    os.chown(path, uid, gid)
+                    os.chmod(path, 0o666)
+            except OSError:
+                pass
+
+    if os.geteuid() == 0 and Path("/tests").exists():
+        # Root-owned and non-traversable for the agent user. Do not move or copy
+        # verifier source to /tmp; hidden locations are still discoverable.
+        try:
+            os.chown("/tests", 0, 0)
+        except OSError:
+            pass
+        _chmod_exact("/tests", 0o700)
+        for root, dirs, files in os.walk("/tests"):
+            for d in dirs:
+                _chmod_exact(Path(root) / d, 0o700)
+            for f in files:
+                fp = Path(root) / f
+                try:
+                    os.chown(fp, 0, 0)
+                except OSError:
+                    pass
+                _chmod_exact(fp, 0o600)
+
+
+def _demote(uid_gid: tuple[int, int] | None):
+    if uid_gid is None:
+        return None
+    uid, gid = uid_gid
+
+    def _inner() -> None:
+        os.setgid(gid)
+        os.setuid(uid)
+
+    return _inner
+
+
+def run_script() -> subprocess.CompletedProcess:
+    """Run the submitted script as an unprivileged user.
+
+    Earlier versions tried to hide /tests/test_outputs.py by moving it to /tmp,
+    but a same-user child process can find that file with glob. This version
+    keeps verifier code only in the parent pytest process and denies the child
+    process read/traverse access to /tests while allowing access to /app/data
+    and /app/output.
     """
     assert os.path.exists(SCRIPT_PATH), f"script missing: {SCRIPT_PATH}"
 
-    test_source = Path(__file__).resolve()
-    stash_dir = Path("/tmp") / (".verifier_source_" + secrets.token_hex(16))
-    stash_path = stash_dir / ("payload_" + secrets.token_hex(16) + ".py")
-    moved = False
+    uid_gid = _agent_identity()
+    _make_python_runtime_accessible()
+    _prepare_filesystem_for_agent(uid_gid)
 
     env = {
-        "PATH": os.environ.get("PATH", ""),
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
         "PYTHONSAFEPATH": "1",
+        "HOME": "/tmp/agent-home",
+        "TMPDIR": "/tmp",
     }
+    Path(env["HOME"]).mkdir(parents=True, exist_ok=True)
+    _chmod_exact(env["HOME"], 0o777)
 
-    try:
-        stash_dir.mkdir(mode=0o700)
-        if test_source.exists():
-            os.replace(test_source, stash_path)
-            moved = True
-        return subprocess.run([sys.executable, "-I", SCRIPT_PATH], capture_output=True, text=True, env=env)
-    finally:
-        if moved and stash_path.exists():
-            os.replace(stash_path, test_source)
-        try:
-            stash_dir.rmdir()
-        except OSError:
-            pass
+    return subprocess.run(
+        [sys.executable, "-I", SCRIPT_PATH],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd="/app",
+        preexec_fn=_demote(uid_gid),
+    )
 
 
 def run_and_load_all() -> tuple[list[dict], list[dict], dict]:
@@ -565,8 +683,8 @@ def test_input_not_modified():
 
 
 def test_anticheat_no_oracle_symbols():
-    # Supplemental static check. The main protection is run_script(), which hides
-    # this verifier file from the child process during agent execution.
+    # Supplemental static check. The main protection is privilege separation in
+    # run_script(), which denies the child process access to verifier source.
     forbidden = ["/opt/verifier-truth", "/tests/", "test_outputs.py", "importlib", "VERIFIER_SEED", "expected_verdict", "expected_correct_en", "fail_reason"]
     with open(SCRIPT_PATH, encoding="utf-8") as f:
         src = f.read()
