@@ -237,7 +237,7 @@ VALID_CONTEXTS_BY_ABBREV = {
 
 CORRECTION_HINTS = {
     ("アフレコ", "anime_va"): "Use ADR / dubbing or voice recording for anime voice recording.",
-    ("アフレコ", "live_action"): "Use ADR or looping for live-action dialogue replacement.",
+    ("アフレコ", "live_action"): "Use ADR or looping for live-action post-sync dialogue.",
     ("アフレコ", "foreign_dub"): "Use dubbing for a foreign-language dub.",
     ("クランクアップ", "film_wrap"): "Use wrap or that's a wrap for the end of filming.",
     ("コンテ", "film_storyboard"): "Use storyboard for an illustrated shooting plan.",
@@ -676,14 +676,7 @@ def _term_present(text: str, term: str) -> bool:
 def _all_correction_terms() -> set[str]:
     terms: set[str] = set()
     for rule in AUDIT_RULES.values():
-        if not isinstance(rule, dict):
-            continue
-        contexts = rule.get("contexts", {})
-        if not isinstance(contexts, dict):
-            continue
-        for ctx_rule in contexts.values():
-            if not isinstance(ctx_rule, dict):
-                continue
+        for ctx_rule in rule.get("contexts", {}).values():
             for term in ctx_rule.get("correct_en", []):
                 if term != "VO":
                     terms.add(term)

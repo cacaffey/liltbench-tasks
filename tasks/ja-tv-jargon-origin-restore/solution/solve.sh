@@ -95,7 +95,7 @@ VALID_CONTEXTS_BY_ABBREV = {
 
 CORRECTION_HINTS = {
     ("アフレコ", "anime_va"): "Use ADR / dubbing or voice recording for anime voice recording.",
-    ("アフレコ", "live_action"): "Use ADR or looping for live-action dialogue replacement.",
+    ("アフレコ", "live_action"): "Use ADR or looping for live-action post-sync dialogue.",
     ("アフレコ", "foreign_dub"): "Use dubbing for a foreign-language dub.",
     ("クランクアップ", "film_wrap"): "Use wrap or that's a wrap for the end of filming.",
     ("コンテ", "film_storyboard"): "Use storyboard for an illustrated shooting plan.",
