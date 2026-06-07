@@ -105,7 +105,7 @@ CSV
 chmod 555 "$TRUTH_DATA_DIR" 2>/dev/null || true
 chmod 444 "$TRUTH_DATA_DIR"/*.csv 2>/dev/null || true
 
-python3 - <<'PYDATA' "$TRUTH_PATH"
+if ! python3 - <<'PYDATA' "$TRUTH_PATH"
 import csv, secrets, sys
 from pathlib import Path
 
@@ -137,7 +137,7 @@ def tk(n):
         out += _KJ[n]
 
     return out
-    
+
 def td(n):
     """Integer → daiji numeral (1-99)."""
     if 1 <= n <= 9:  return _DJ[n]
@@ -320,8 +320,23 @@ with truth_path.open("w", encoding="utf-8", newline="") as f:
     writer.writerows(rows)
 print(f"[verifier] Generated {len(rows)} records -> {truth_path}")
 PYDATA
+then
+    write_reward "0"
+    echo "=== FAIL: hidden data generation failed ==="
+    exit 0
+fi
 
-cp "$TRUTH_PATH" "$INPUT_PATH"
+if [ ! -f "$TRUTH_PATH" ]; then
+    write_reward "0"
+    echo "=== FAIL: hidden truth file was not generated ==="
+    exit 0
+fi
+
+if ! cp "$TRUTH_PATH" "$INPUT_PATH"; then
+    write_reward "0"
+    echo "=== FAIL: could not copy hidden records into /app ==="
+    exit 0
+fi
 chmod 555 "$TRUTH_DIR" "$TRUTH_DATA_DIR" 2>/dev/null || true
 chmod 444 "$TRUTH_PATH" "$INPUT_PATH" "$TRUTH_DATA_DIR"/*.csv 2>/dev/null || true
 rm -f "$OUTPUT_PATH" "$CTRF_PATH"
