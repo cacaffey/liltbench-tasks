@@ -9,13 +9,19 @@ import pytest
 
 SCRIPT_PATH      = "/app/solution.py"
 INPUT_PATH       = "/app/records.csv"
-ERA_MAP_PATH     = "/app/data/era_map.csv"
-DAIJI_MAP_PATH   = "/app/data/daiji_map.csv"
-VARIANT_MAP_PATH = "/app/data/variant_map.csv"
+APP_ERA_MAP_PATH     = "/app/data/era_map.csv"
+APP_DAIJI_MAP_PATH   = "/app/data/daiji_map.csv"
+APP_VARIANT_MAP_PATH = "/app/data/variant_map.csv"
 OUTPUT_PATH      = "/app/output/result.json"
-TRUTH_PATH       = "/opt/verifier-truth/records_truth.csv"
+TRUTH_DIR        = "/opt/verifier-truth"
+TRUTH_PATH       = f"{TRUTH_DIR}/records_truth.csv"
+TRUTH_DATA_DIR   = f"{TRUTH_DIR}/data"
+ERA_MAP_PATH     = f"{TRUTH_DATA_DIR}/era_map.csv"
+DAIJI_MAP_PATH   = f"{TRUTH_DATA_DIR}/daiji_map.csv"
+VARIANT_MAP_PATH = f"{TRUTH_DATA_DIR}/variant_map.csv"
 
-# ── Oracle (mirrors solve.sh exactly) ────────────────────────────────────
+# ── Oracle logic mirrors solve.sh, but reads verifier-owned maps from
+#    /opt/verifier-truth/data to prevent /app/data oracle poisoning. ───────
 
 def _load_era_map():
     m = {}
@@ -163,6 +169,23 @@ def test_setup_output_generated():
 
 def test_setup_input_not_modified():
     assert _sha(INPUT_PATH) == _sha(TRUTH_PATH), "records.csv was modified"
+
+def test_setup_reference_maps_exist():
+    for p in (ERA_MAP_PATH, DAIJI_MAP_PATH, VARIANT_MAP_PATH):
+        assert os.path.exists(p), f"Verifier reference map missing: {p}"
+
+def test_setup_reference_data_not_modified():
+    pairs = [
+        (APP_ERA_MAP_PATH, ERA_MAP_PATH, "era_map.csv"),
+        (APP_DAIJI_MAP_PATH, DAIJI_MAP_PATH, "daiji_map.csv"),
+        (APP_VARIANT_MAP_PATH, VARIANT_MAP_PATH, "variant_map.csv"),
+    ]
+    for app_path, truth_path, name in pairs:
+        assert os.path.exists(app_path), f"{name} missing from /app/data"
+        assert os.path.exists(truth_path), f"{name} missing from verifier truth data"
+        assert _sha(app_path) == _sha(truth_path), (
+            f"{name} was modified. Input/reference data files must not be changed."
+        )
 
 def test_setup_count():
     assert len(agent_output()) == len(truth_rows()), \
