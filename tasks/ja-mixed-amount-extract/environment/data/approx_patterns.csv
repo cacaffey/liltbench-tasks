@@ -1,7 +1,0 @@
-pattern_type,pattern,description
-prefix_regex,約(?=[万億一二三四五六七八九十百千\d]),約 immediately before a numeral character (not part of 契約 etc.)
-suffix_word,ほど,approximately (follows amount expression)
-suffix_word,程度,roughly / to some degree
-suffix_word,前後,approximately / around
-suffix_word,くらい,about / approximately
-suffix_word,ごろ,around / about
