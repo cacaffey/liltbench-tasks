@@ -11,3 +11,6 @@ daiji_char,kanji_equiv,notes
 拾,十,daiji digit 10
 萬,万,daiji form of 万
 圓,円,daiji form of 円
+廿,二十,20 — pre-war date notation (にじゅう)
+丗,三十,30 — pre-war date notation (さんじゅう)
+朔,一,1st day of month (ついたち/さく) — maps to 一 for date parsing
