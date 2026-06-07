@@ -237,7 +237,7 @@ VALID_CONTEXTS_BY_ABBREV = {
 
 CORRECTION_HINTS = {
     ("アフレコ", "anime_va"): "Use ADR / dubbing or voice recording for anime voice recording.",
-    ("アフレコ", "live_action"): "Use ADR or looping for live-action post-sync dialogue.",
+    ("アフレコ", "live_action"): "Use ADR or looping for live-action dialogue replacement.",
     ("アフレコ", "foreign_dub"): "Use dubbing for a foreign-language dub.",
     ("クランクアップ", "film_wrap"): "Use wrap or that's a wrap for the end of filming.",
     ("コンテ", "film_storyboard"): "Use storyboard for an illustrated shooting plan.",
@@ -460,24 +460,20 @@ def _agent_python() -> str:
 
 
 def _make_python_runtime_accessible(python_exe: str | None = None) -> None:
-    """Allow the unprivileged agent process to execute the chosen Python runtime.
+    """Allow the unprivileged agent process to execute system Python.
 
-    This is defensive: system Python is normally already accessible, but making
-    its parent directories traversable keeps the verifier robust across images.
+    Keep this narrow. Recursively chmod-ing the whole runtime tree can be
+    very slow in CI and may cause verifier timeouts. System Python and its
+    standard library are normally already world-readable/executable; the
+    verifier only needs to make the executable path and parent directories
+    traversable as a defensive measure.
     """
     py = Path(python_exe or _agent_python()).resolve()
     for parent in py.parents:
+        _chmod_add(parent, 0o111)
         if parent == Path("/"):
             break
-        _chmod_add(parent, 0o111)
-    runtime_root = py.parent.parent if py.parent.name == "bin" else py.parent
-    if runtime_root.exists():
-        for root, dirs, files in os.walk(runtime_root):
-            for d in dirs:
-                _chmod_add(Path(root) / d, 0o555)
-            for f in files:
-                _chmod_add(Path(root) / f, 0o444)
-        _chmod_add(py, 0o555)
+    _chmod_add(py, 0o555)
 
 
 def _prepare_filesystem_for_agent(uid_gid: tuple[int, int] | None) -> None:
