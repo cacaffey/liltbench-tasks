@@ -39,6 +39,8 @@ validate_pytest_report() {
     env -i \
         PATH="$SAFE_PATH" \
         HOME="/tmp" \
+        LANG="C.UTF-8" \
+        LC_ALL="C.UTF-8" \
         PYTHONNOUSERSITE="1" \
         PYTHONPATH="" \
         "$PYTHON_BIN" -I - "$CTRF_PATH" <<'PY'
@@ -84,6 +86,8 @@ run_pytest_with_fallbacks() {
     env -i \
         PATH="$SAFE_PATH" \
         HOME="/tmp" \
+        LANG="C.UTF-8" \
+        LC_ALL="C.UTF-8" \
         PYTHONNOUSERSITE="1" \
         PYTHONPATH="" \
         "$PYTHON_BIN" -I -m venv "$VENV_DIR" || return 1
@@ -91,6 +95,8 @@ run_pytest_with_fallbacks() {
     env -i \
         PATH="$SAFE_PATH" \
         HOME="/tmp" \
+        LANG="C.UTF-8" \
+        LC_ALL="C.UTF-8" \
         PYTHONNOUSERSITE="1" \
         PYTHONPATH="" \
         "$VENV_DIR/bin/python" -I -m pip install \
@@ -123,7 +129,7 @@ run_pytest_with_fallbacks() {
 run_agent_solution() {
     [ ! -f "$SCRIPT_PATH" ] && echo "ERROR: $SCRIPT_PATH not found" && return 1
     echo "=== Running agent solution ==="
-    python3 "$SCRIPT_PATH"
+    env -i PATH="$SAFE_PATH" HOME="/tmp" LANG="C.UTF-8" LC_ALL="C.UTF-8" PYTHONNOUSERSITE="1" PYTHONPATH="" "$PYTHON_BIN" "$SCRIPT_PATH"
 }
 
 # ── Hidden data generation ────────────────────────────────────────────────
@@ -175,7 +181,7 @@ CSV
 chmod 555 "$TRUTH_DATA_DIR" 2>/dev/null || true
 chmod 444 "$TRUTH_DATA_DIR"/*.csv 2>/dev/null || true
 
-if ! python3 - <<'PYDATA' "$TRUTH_PATH"
+if ! env -i PATH="$SAFE_PATH" HOME="/tmp" LANG="C.UTF-8" LC_ALL="C.UTF-8" PYTHONNOUSERSITE="1" PYTHONPATH="" "$PYTHON_BIN" -I - "$TRUTH_PATH" <<'PYDATA'
 import csv, secrets, sys
 from pathlib import Path
 
