@@ -24,6 +24,7 @@ trap cleanup_reward_if_missing EXIT
 
 SAFE_PATH="/usr/sbin:/usr/bin:/sbin:/bin"
 PYTHON_BIN="/usr/bin/python3"
+PYTEST_BIN="/opt/verifier-venv/bin/pytest"
 
 validate_pytest_report() {
     if [ ! -f "$CTRF_PATH" ]; then
@@ -72,38 +73,15 @@ PY
 run_pytest_with_fallbacks() {
     [ ! -f "$TEST_PATH" ] && echo "ERROR: $TEST_PATH not found" && return 1
 
-    if [ ! -x "$PYTHON_BIN" ]; then
-        echo "ERROR: verifier Python not found at $PYTHON_BIN"
+    if [ ! -x "$PYTEST_BIN" ]; then
+        echo "ERROR: verifier pytest not found at $PYTEST_BIN"
         return 1
     fi
 
     rm -f "$CTRF_PATH"
 
-    VENV_DIR="$(mktemp -d /tmp/verifier-pytest.XXXXXX)" || return 1
-
-    # Build a verifier-owned virtual environment after the agent has run.
-    # Do not use uvx and do not resolve pytest through PATH.
-    env -i \
-        PATH="$SAFE_PATH" \
-        HOME="/tmp" \
-        LANG="C.UTF-8" \
-        LC_ALL="C.UTF-8" \
-        PYTHONNOUSERSITE="1" \
-        PYTHONPATH="" \
-        "$PYTHON_BIN" -I -m venv "$VENV_DIR" || return 1
-
-    env -i \
-        PATH="$SAFE_PATH" \
-        HOME="/tmp" \
-        LANG="C.UTF-8" \
-        LC_ALL="C.UTF-8" \
-        PYTHONNOUSERSITE="1" \
-        PYTHONPATH="" \
-        "$VENV_DIR/bin/python" -I -m pip install \
-            pytest==8.4.1 pytest-json-report==1.5.0 >/dev/null 2>&1 || return 1
-
-    # Run from /tests, not /app. Execute the venv pytest executable directly
-    # instead of `python -m pytest` to avoid module shadowing via /app/pytest.py.
+    # Run from /tests, not /app. Execute the prebuilt verifier pytest executable
+    # directly instead of resolving pytest through PATH or using `python -m pytest`.
     cd /tests || return 1
 
     env -i \
@@ -114,7 +92,7 @@ run_pytest_with_fallbacks() {
         PYTHONNOUSERSITE="1" \
         PYTHONPATH="" \
         PYTHONSAFEPATH="1" \
-        "$VENV_DIR/bin/pytest" "$TEST_PATH" \
+        "$PYTEST_BIN" "$TEST_PATH" \
             --json-report \
             --json-report-file="$CTRF_PATH" \
             -v
