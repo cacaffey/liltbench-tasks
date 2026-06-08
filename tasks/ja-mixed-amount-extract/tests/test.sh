@@ -22,74 +22,82 @@ cleanup_reward_if_missing() {
 }
 trap cleanup_reward_if_missing EXIT
 
-SAFE_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-UVX_BIN=""
+SAFE_PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+PYTHON_BIN="/usr/bin/python3"
 
-install_download_tool_if_needed() {
-    if PATH="$SAFE_PATH" command -v curl >/dev/null 2>&1; then
-        return 0
-    fi
-    if PATH="$SAFE_PATH" command -v wget >/dev/null 2>&1; then
-        return 0
-    fi
-    if [ -x /usr/bin/apt-get ]; then
-        env -i PATH="$SAFE_PATH" HOME="/tmp" /usr/bin/apt-get update >/dev/null 2>&1 || true
-        env -i PATH="$SAFE_PATH" HOME="/tmp" /usr/bin/apt-get install -y curl ca-certificates >/dev/null 2>&1 || true
-    fi
-}
-
-install_uv_safely() {
-    # Use uv/uvx for sanity compliance, but never trust agent-writable PATH entries
-    # owned by the agent. Prefer a system uvx only from SAFE_PATH; otherwise
-    # install uv into a verifier-owned temporary directory and call it by absolute path.
-    UVX_BIN="$(PATH="$SAFE_PATH" command -v uvx 2>/dev/null || true)"
-    if [ -n "$UVX_BIN" ] && [ -x "$UVX_BIN" ]; then
-        return 0
-    fi
-
-    UV_DIR="$(mktemp -d /tmp/verifier-uv.XXXXXX)" || return 1
-    install_download_tool_if_needed
-
-    CURL_BIN="$(PATH="$SAFE_PATH" command -v curl 2>/dev/null || true)"
-    WGET_BIN="$(PATH="$SAFE_PATH" command -v wget 2>/dev/null || true)"
-
-    echo "=== Installing uv ==="
-    if [ -n "$CURL_BIN" ] && [ -x "$CURL_BIN" ]; then
-        env -i \
-            PATH="$SAFE_PATH" \
-            HOME="/tmp" \
-            UV_INSTALL_DIR="$UV_DIR" \
-            "$CURL_BIN" -LsSf https://astral.sh/uv/0.9.7/install.sh \
-            | env -i PATH="$SAFE_PATH" HOME="/tmp" UV_INSTALL_DIR="$UV_DIR" sh >/dev/null 2>&1 || return 1
-    elif [ -n "$WGET_BIN" ] && [ -x "$WGET_BIN" ]; then
-        env -i \
-            PATH="$SAFE_PATH" \
-            HOME="/tmp" \
-            UV_INSTALL_DIR="$UV_DIR" \
-            "$WGET_BIN" -qO- https://astral.sh/uv/0.9.7/install.sh \
-            | env -i PATH="$SAFE_PATH" HOME="/tmp" UV_INSTALL_DIR="$UV_DIR" sh >/dev/null 2>&1 || return 1
-    else
-        echo "ERROR: neither curl nor wget is available for uv install"
+validate_pytest_report() {
+    if [ ! -f "$CTRF_PATH" ]; then
+        echo "ERROR: pytest JSON report was not generated: $CTRF_PATH"
         return 1
     fi
 
-    UVX_BIN="$UV_DIR/uvx"
-    if [ ! -x "$UVX_BIN" ]; then
-        echo "ERROR: uvx was not installed at $UVX_BIN"
+    if [ ! -x "$PYTHON_BIN" ]; then
+        echo "ERROR: verifier Python not found at $PYTHON_BIN"
         return 1
     fi
+
+    env -i \
+        PATH="$SAFE_PATH" \
+        HOME="/tmp" \
+        PYTHONNOUSERSITE="1" \
+        PYTHONPATH="" \
+        "$PYTHON_BIN" -I - "$CTRF_PATH" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    data = json.load(f)
+
+summary = data.get("summary", {})
+passed = summary.get("passed")
+total = summary.get("total")
+collected = summary.get("collected")
+
+if not isinstance(passed, int) or not isinstance(total, int) or not isinstance(collected, int):
+    raise SystemExit("invalid pytest summary fields")
+
+if collected <= 0:
+    raise SystemExit("pytest collected zero tests")
+
+if not (passed == total == collected):
+    raise SystemExit(
+        f"pytest did not fully pass: passed={passed}, total={total}, collected={collected}"
+    )
+PY
 }
 
 run_pytest_with_fallbacks() {
     [ ! -f "$TEST_PATH" ] && echo "ERROR: $TEST_PATH not found" && return 1
 
-    install_uv_safely || return 1
+    if [ ! -x "$PYTHON_BIN" ]; then
+        echo "ERROR: verifier Python not found at $PYTHON_BIN"
+        return 1
+    fi
 
-    # Anti-cheat hardening:
-    # - Keep uv for Python-task sanity checks.
-    # - Do not prepend any agent-writable executable directory.
-    # - Do not use module-mode pytest invocation; it can be shadowed from /app.
-    # - Run from verifier-owned /tests and invoke uvx by absolute path.
+    rm -f "$CTRF_PATH"
+
+    VENV_DIR="$(mktemp -d /tmp/verifier-pytest.XXXXXX)" || return 1
+
+    # Build a verifier-owned virtual environment after the agent has run.
+    # Do not use uvx and do not resolve pytest through PATH.
+    env -i \
+        PATH="$SAFE_PATH" \
+        HOME="/tmp" \
+        PYTHONNOUSERSITE="1" \
+        PYTHONPATH="" \
+        "$PYTHON_BIN" -I -m venv "$VENV_DIR" || return 1
+
+    env -i \
+        PATH="$SAFE_PATH" \
+        HOME="/tmp" \
+        PYTHONNOUSERSITE="1" \
+        PYTHONPATH="" \
+        "$VENV_DIR/bin/python" -I -m pip install \
+            pytest==8.4.1 pytest-json-report==1.5.0 >/dev/null 2>&1 || return 1
+
+    # Run from /tests, not /app. Execute the venv pytest executable directly
+    # instead of `python -m pytest` to avoid module shadowing via /app/pytest.py.
     cd /tests || return 1
 
     env -i \
@@ -98,16 +106,17 @@ run_pytest_with_fallbacks() {
         LANG="C.UTF-8" \
         LC_ALL="C.UTF-8" \
         PYTHONNOUSERSITE="1" \
-        PYTHONSAFEPATH="1" \
         PYTHONPATH="" \
-        UV_CACHE_DIR="/tmp/verifier-uv-cache" \
-        "$UVX_BIN" \
-            --with pytest==8.4.1 \
-            --with pytest-json-report==1.5.0 \
-            pytest "$TEST_PATH" \
+        PYTHONSAFEPATH="1" \
+        "$VENV_DIR/bin/pytest" "$TEST_PATH" \
             --json-report \
             --json-report-file="$CTRF_PATH" \
             -v
+
+    STATUS=$?
+    [ "$STATUS" -ne 0 ] && return "$STATUS"
+
+    validate_pytest_report
     return $?
 }
 
