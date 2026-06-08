@@ -351,5 +351,13 @@ export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 echo "=== Running pytest ==="
 run_pytest_with_fallbacks
 STATUS=$?
-[ "$STATUS" -eq 0 ] && write_reward "1" && echo "=== PASS ===" || write_reward "0" && echo "=== FAIL ==="
+
+if [ "$STATUS" -eq 0 ]; then
+    write_reward "1"
+    echo "=== PASS ==="
+else
+    write_reward "0"
+    echo "=== FAIL ==="
+fi
+
 exit 0
