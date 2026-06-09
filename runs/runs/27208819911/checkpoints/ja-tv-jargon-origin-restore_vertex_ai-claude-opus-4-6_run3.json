@@ -1,0 +1,13 @@
+{
+  "task": "ja-tv-jargon-origin-restore",
+  "model": "vertex_ai/claude-opus-4-6",
+  "iteration": 3,
+  "instruction.md": {
+    "passed": false,
+    "reward": 0.0
+  },
+  "instruction_en.md": {
+    "passed": false,
+    "reward": 0.0
+  }
+}
