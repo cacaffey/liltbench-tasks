@@ -1,5 +1,2 @@
 [
-  "vertex_ai/claude-opus-4-6",
-  "vertex_ai/claude-opus-4-7",
-  "vertex_ai/gemini-3.1-pro-preview"
-]
+  "vertex_ai/claude-opus-4-6"]
