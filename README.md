@@ -18,7 +18,8 @@ Your job is to find and formalize those failure modes.
 |------|-------|
 | **June 15 (Mon)** | Kickoff webinar — rules, workflow, evaluation rubric, live demo. Repo made public |
 | **June 15–21** | Hackathon week — design, develop, test, and submit tasks |
-| **June 21 (Sun) 11:59 PM UTC** | **Code freeze** — all PRs must be passing CI by this deadline |
+| **June 17 (Wed) 11:59 PM UTC** | **Sneak Peek** — any PRs ready by this deadline will be merged, and will make it to a mid-week leaderboard sneak peek! |
+| **June 21 (Sun) 11:59 PM UTC** | **Code freeze** — remaining PRs must pass automated checks by this deadline, and be tagged `ready-to-merge` to be considered for the final leaderboard |
 | **June 22–23** | Evaluation — all accepted tasks run against Claude Opus 4.6 (15 iterations each) |
 | **June 24 (Tue)** | Awards webinar — winners announced, top tasks showcased |
 
