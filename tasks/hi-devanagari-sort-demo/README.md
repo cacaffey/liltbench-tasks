@@ -4,6 +4,9 @@
 
 A sorting task that tests correct handling of Hindi (Devanagari) alphabetical order. The agent must sort a list of 40 Indian city names written in Devanagari script according to standard Hindi dictionary collation rules (varṇamālā), not Unicode codepoint order.
 
+## Team
+LILT - Milind, Member 2
+
 ## Linguistic / Domain Notes
 
 Hindi alphabetical order follows the varṇamālā (वर्णमाला), a phonetically organized system:
