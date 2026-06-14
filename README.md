@@ -233,7 +233,7 @@ schema_version = "1.1"
 [task]
 name = "your-team/xx-your-task-name"
 description = "Brief description of what the task tests."
-authors = []
+authors = [] # format: [{ name = "Teammate 1 Name", email = "t1@example.com" }, { name = "Teammate 2 Name", email = "" }]
 keywords = ["your", "keywords", "here"]
 
 [metadata]
