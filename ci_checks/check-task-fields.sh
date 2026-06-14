@@ -7,7 +7,6 @@ set -e
 # Required fields in task.toml files
 REQUIRED_FIELDS=(
     "author_name"
-    "author_email"
     "language"
     "difficulty"
     "difficulty_explanation"
@@ -137,6 +136,16 @@ for file in $FILES_TO_CHECK; do
         fi
     fi
 
+    # Verify author_name is non-empty and not a placeholder
+    author_name_value=$(grep -m1 '^author_name' "$file" | sed 's/^author_name[[:space:]]*=[[:space:]]*"//;s/"$//' || true)
+    if [ -z "$author_name_value" ] && grep -A 20 '^\\[metadata\\]' "$file" | grep -q '^author_name'; then
+        author_name_value=$(grep -A 20 '^\\[metadata\\]' "$file" | grep -m1 '^author_name' | sed 's/^author_name[[:space:]]*=[[:space:]]*"//;s/"$//')
+    fi
+    if [ -z "$author_name_value" ] || echo "$author_name_value" | grep -qiE '^(your team name|team name|your name|tbd|todo|fixme|placeholder|unknown)$'; then
+        echo "Error: $file has a missing or placeholder author_name. Set it to your actual team name."
+        FAILED=1
+    fi
+
     # difficulty value: exact key only (not difficulty_explanation); normalize "very hard" -> very_hard
     difficulty_value=$(grep -m1 '^difficulty[[:space:]]*=' "$file" | sed 's/^difficulty[[:space:]]*=[[:space:]]*"\(.*\)"/\1/')
     if [ -z "$difficulty_value" ]; then
@@ -167,6 +176,7 @@ if [ $FAILED -eq 1 ]; then
     echo ""
     echo "Some task.toml files are missing required fields or have invalid values. Pass rates should be formatted like 15/15, 2/15 etc."
     echo "Required fields: ${REQUIRED_FIELDS[*]}"
+    echo "author_name must be your team name (non-empty, non-placeholder)."
     echo "metadata.language must be ISO 639-1 (two lowercase letters, e.g. de, ko, ja)."
     echo "difficulty must be one of: easy, medium, hard, very_hard (or \"very hard\")."
     exit 1

@@ -94,35 +94,46 @@ jobs:
           # Define checks with friendly names
           declare -A CHECK_SCRIPTS
           CHECK_SCRIPTS=(
+            ["Directory naming"]="check-directory-naming.sh"
+            ["File structure"]="check-file-structure.sh"
             ["Canary strings"]="check-canary.sh"
+            ["Task field validation"]="check-task-fields.sh"
+            ["README team name"]="check-readme-team.sh"
             ["Dockerfile references"]="check-dockerfile-references.sh"
             ["Dockerfile sanity"]="check-dockerfile-sanity.sh"
             ["Absolute paths"]="check-task-absolute-path.sh"
             ["Test file references"]="check-test-file-references.sh"
             ["test.sh sanity"]="check-test-sh-sanity.sh"
-            ["Task field validation"]="check-task-fields.sh"
             ["Multilingual structure"]="check-multilingual.sh"
             ["Translation parity"]="check-translation-parity.py"
             ["Taxonomy alignment"]="check-taxonomy-alignment.py"
-            ["Anti-cheat robustness"]="check-anti-cheat.py"
             ["Technical depth"]="check-technical-depth.py"
+            ["Anti-cheat robustness"]="check-anti-cheat.py"
+            ["Task similarity"]="check-similarity.py"
           )
 
           # Ordered list of check names
           CHECK_ORDER=(
+            "Directory naming"
+            "File structure"
             "Canary strings"
-            "Translation parity"
-            "Multilingual structure"
-            "Taxonomy alignment"
-            "Technical depth"
-            "Anti-cheat robustness"
+            "Task field validation"
+            "README team name"
             "Dockerfile references"
             "Dockerfile sanity"
             "Absolute paths"
             "Test file references"
             "test.sh sanity"
-            "Task field validation"
+            "Multilingual structure"
+            "Translation parity"
+            "Taxonomy alignment"
+            "Technical depth"
+            "Anti-cheat robustness"
+            "Task similarity"
           )
+
+          # Warning-only checks — shown in table but never block the PR
+          WARN_ONLY_CHECKS=("Technical depth" "Anti-cheat robustness" "Task similarity")
 
           ALL_PASSED=true
           COMMENT="| Check | Result |\n|-------|--------|\n"
@@ -131,6 +142,11 @@ jobs:
             SCRIPT="${CHECK_SCRIPTS[$NAME]}"
             SCRIPT_PATH="$GITHUB_WORKSPACE/base/ci_checks/$SCRIPT"
 
+            IS_WARN_ONLY=false
+            for WO in "${WARN_ONLY_CHECKS[@]}"; do
+              if [ "$WO" = "$NAME" ]; then IS_WARN_ONLY=true; break; fi
+            done
+
             if [ ! -f "$SCRIPT_PATH" ]; then
               COMMENT="${COMMENT}| ${NAME} | ⚠️ Script not found |\n"
               continue
@@ -138,36 +154,47 @@ jobs:
 
             echo "::group::Running $NAME"
             PASSED=true
-            SCRIPT_LOGS="" # Buffer to hold logs for this specific check
+            SCRIPT_LOGS=""
+            FIRST_LINE=""
 
             for task_dir in $TASK_DIRS; do
               if [ -d "$task_dir" ]; then
-                # Capture output safely without triggering GitHub's 'set -e' crash
                 EXIT_CODE=0
                 if [[ "$SCRIPT" == *.py ]]; then
                   OUTPUT=$(uv run "$SCRIPT_PATH" "$task_dir" 2>&1) || EXIT_CODE=$?
                 else
                   OUTPUT=$(bash "$SCRIPT_PATH" "$task_dir" 2>&1) || EXIT_CODE=$?
                 fi
-                
-                # If script failed, append to logs buffer
-                if [ $EXIT_CODE -ne 0 ]; then
+
+                if [ "$IS_WARN_ONLY" = true ] && [ -z "$FIRST_LINE" ]; then
+                  FIRST_LINE=$(echo "$OUTPUT" | grep -E "^[✅⚠️❌]" | head -1)
+                fi
+
+                if [ $EXIT_CODE -ne 0 ] && [ "$IS_WARN_ONLY" = false ]; then
                   PASSED=false
                   ALL_PASSED=false
-                  SCRIPT_LOGS="${SCRIPT_LOGS}**Task:** \`${task_dir}\`\n\`\`\`text\n${OUTPUT}\n\`\`\`\n\n"
                 fi
+                SCRIPT_LOGS="${SCRIPT_LOGS}**Task:** \`${task_dir}\`\n\`\`\`text\n${OUTPUT}\n\`\`\`\n\n"
               fi
             done
             echo "::endgroup::"
 
-            if [ "$PASSED" = true ]; then
+            if [ "$IS_WARN_ONLY" = true ]; then
+              TABLE_CELL="${FIRST_LINE:-✅}"
+              COMMENT="${COMMENT}| ${NAME} | ${TABLE_CELL} |\n"
+              echo "${TABLE_CELL} $NAME"
+            elif [ "$PASSED" = true ]; then
               COMMENT="${COMMENT}| ${NAME} | ✅ |\n"
               echo "✅ $NAME"
+              echo "### ✅ $NAME" >> $GITHUB_STEP_SUMMARY
+              echo "<details><summary>View Output</summary>" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              printf '%b\n' "$SCRIPT_LOGS" >> $GITHUB_STEP_SUMMARY
+              echo "</details>" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
             else
               COMMENT="${COMMENT}| ${NAME} | ❌ |\n"
               echo "❌ $NAME"
-              
-              # Write failures directly to the GitHub Step Summary
               echo "### ❌ Failed: $NAME" >> $GITHUB_STEP_SUMMARY
               echo "<details><summary>View Error Logs</summary>" >> $GITHUB_STEP_SUMMARY
               echo "" >> $GITHUB_STEP_SUMMARY
@@ -195,18 +222,22 @@ jobs:
             echo "<details>"
             echo "<summary>Legend</summary>"
             echo ""
-            echo "- **Canary strings**: Ensures harbor-canary GUIDs are present in files"
-            echo "- **Translation parity**: Validates multilingual scripts match the English structure"
-            echo "- **Multilingual structure**: Validates i18n folder and naming conventions"
-            echo "- **Taxonomy alignment**: Verifies difficulty, categories, and tags match the LLM rubric"
-            echo "- **Technical depth**: Ensures the task requires sufficient cognitive effort (LLM checked)"
-            echo "- **Anti-cheat robustness**: Verifies tasks cannot be trivially solved by hardcoded prompts"
-            echo "- **Dockerfile references**: Prevents unauthorized copying of solution/test files"
-            echo "- **Dockerfile sanity**: Checks for unpinned apt dependencies and best practices"
-            echo "- **Absolute paths**: Ensures no hardcoded absolute paths exist in the task"
-            echo "- **Test file references**: Validates test file configurations and imports"
-            echo "- **test.sh sanity**: Ensures the test script follows the required exit-code formatting"
-            echo "- **Task field validation**: Checks task.toml for missing or invalid metadata"
+            echo "- **Directory naming**: Task directory follows \`{lang}-{name}\` format with valid ISO 639-1 code matching task.toml"
+            echo "- **File structure**: All required files present (instruction.md, instruction_en.md, README.md, task.toml, job.yaml, Dockerfile, solve.sh, test.sh, test_outputs.py)"
+            echo "- **Canary strings**: Ensures harbor-canary GUIDs are present in all text files"
+            echo "- **Task field validation**: Checks task.toml for all required fields with valid values and non-placeholder team name"
+            echo "- **README team name**: Verifies README.md mentions the team name from task.toml author_name"
+            echo "- **Dockerfile references**: Prevents unauthorized copying of solution/test files into the container"
+            echo "- **Dockerfile sanity**: Checks for pinned apt dependencies and best practices"
+            echo "- **Absolute paths**: Ensures instructions use absolute paths (e.g. /app/...)"
+            echo "- **Test file references**: Output files created by solution and checked by tests are documented in instruction.md"
+            echo "- **test.sh sanity**: Ensures test script uses uv/npm package managers"
+            echo "- **Multilingual structure**: Both instruction.md (native) and instruction_en.md (English) are present"
+            echo "- **Translation parity**: Native and English instructions describe the exact same task"
+            echo "- **Taxonomy alignment**: Category, subcategory, and difficulty match the allowed values and LLM rubric"
+            echo "- **Technical depth** ⚠️ warning only: Flags tasks that are purely linguistic rather than technical/engineering"
+            echo "- **Anti-cheat robustness** ⚠️ warning only: Flags verifiers that could be trivially passed without completing the task"
+            echo "- **Task similarity** ⚠️ warning only: Embedding + LLM check that the task is not too similar to an existing one"
             echo "</details>"
             echo ""
             printf '<sub>Ran on <a href="%s"><code>%s</code></a>. Automatically runs on each push.</sub>\n' "$SHA_LINK" "$SHORT_SHA"
