@@ -215,6 +215,7 @@ harbor run -p tasks/xx-your-task-name --agent oracle
 ```bash
 harbor run -p tasks/xx-your-task-name --agent terminus-2 --model anthropic/claude-sonnet-4-20250514
 ```
+Use the -k and -n flags to run more than one iteration and to control concurrency
 
 ### Step 5: Run Some CI Checks Locally (Optional)
 When you submit your task to GitHub, a suite of automatic CI/CD checks will be run on your PR and you will be provided with feedback on improving your submission.
