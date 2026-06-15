@@ -1,11 +1,7 @@
 name: Static Checks
 
-# Consolidates all static check scripts (canary, dockerfile references/sanity,
-# absolute paths, test file references, test.sh sanity, task field validation)
-# into a single workflow. Posts a sticky comment with pass/fail results.
-
-# Trigger on pull requests that modify files under the "tasks/" directory.
-# This must be modified back to on:pull_request_target before merging into main 
+# Deterministic checks only — no LLM or external service calls.
+# Runs on every PR without needing Vault or GCP credentials.
 
 on:
   pull_request_target:
@@ -65,25 +61,7 @@ jobs:
           echo "Detected task directories:"
           echo "$TASK_DIRS"
 
-      - name: Import Vault Secrets
-        if: steps.detect.outputs.has_tasks == 'true'
-        id: import-secrets
-        uses: hashicorp/vault-action@v2
-        with:
-          url: https://vault.lilt.dev
-          method: approle
-          roleId: ${{ secrets.VAULT_ROLE_ID }}
-          secretId: ${{ secrets.VAULT_SECRET_ID }}
-          secrets: |
-            lilt/data/cicd/terminal-bench/terminal-bench-qc-sa-key json_key | GCP_SA_KEY ;
-
-      - name: Authenticate to Google Cloud
-        if: steps.detect.outputs.has_tasks == 'true'
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: '${{ steps.import-secrets.outputs.GCP_SA_KEY }}'
-
-      - name: Run all static checks
+      - name: Run static checks
         if: steps.detect.outputs.has_tasks == 'true'
         id: checks
         working-directory: pr
@@ -91,7 +69,6 @@ jobs:
           TASK_DIRS: ${{ steps.detect.outputs.task_dirs }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # Define checks with friendly names
           declare -A CHECK_SCRIPTS
           CHECK_SCRIPTS=(
             ["Directory naming"]="check-directory-naming.sh"
@@ -104,14 +81,8 @@ jobs:
             ["Test file references"]="check-test-file-references.sh"
             ["test.sh sanity"]="check-test-sh-sanity.sh"
             ["Multilingual structure"]="check-multilingual.sh"
-            ["Translation parity"]="check-translation-parity.py"
-            ["Taxonomy alignment"]="check-taxonomy-alignment.py"
-            ["Technical depth"]="check-technical-depth.py"
-            ["Anti-cheat robustness"]="check-anti-cheat.py"
-            ["Task similarity"]="check-similarity.py"
           )
 
-          # Ordered list of check names
           CHECK_ORDER=(
             "Directory naming"
             "File structure"
@@ -123,15 +94,7 @@ jobs:
             "Test file references"
             "test.sh sanity"
             "Multilingual structure"
-            "Translation parity"
-            "Taxonomy alignment"
-            "Technical depth"
-            "Anti-cheat robustness"
-            "Task similarity"
           )
-
-          # Warning-only checks — shown in table but never block the PR
-          WARN_ONLY_CHECKS=("Technical depth" "Anti-cheat robustness" "Task similarity")
 
           ALL_PASSED=true
           COMMENT="| Check | Result |\n|-------|--------|\n"
@@ -139,11 +102,6 @@ jobs:
           for NAME in "${CHECK_ORDER[@]}"; do
             SCRIPT="${CHECK_SCRIPTS[$NAME]}"
             SCRIPT_PATH="$GITHUB_WORKSPACE/base/ci_checks/$SCRIPT"
-
-            IS_WARN_ONLY=false
-            for WO in "${WARN_ONLY_CHECKS[@]}"; do
-              if [ "$WO" = "$NAME" ]; then IS_WARN_ONLY=true; break; fi
-            done
 
             if [ ! -f "$SCRIPT_PATH" ]; then
               COMMENT="${COMMENT}| ${NAME} | ⚠️ Script not found |\n"
@@ -153,7 +111,6 @@ jobs:
             echo "::group::Running $NAME"
             PASSED=true
             SCRIPT_LOGS=""
-            FIRST_LINE=""
 
             for task_dir in $TASK_DIRS; do
               if [ -d "$task_dir" ]; then
@@ -164,11 +121,7 @@ jobs:
                   OUTPUT=$(bash "$SCRIPT_PATH" "$task_dir" 2>&1) || EXIT_CODE=$?
                 fi
 
-                if [ "$IS_WARN_ONLY" = true ] && [ -z "$FIRST_LINE" ]; then
-                  FIRST_LINE=$(echo "$OUTPUT" | grep -E "^[✅⚠️❌]" | head -1)
-                fi
-
-                if [ $EXIT_CODE -ne 0 ] && [ "$IS_WARN_ONLY" = false ]; then
+                if [ $EXIT_CODE -ne 0 ]; then
                   PASSED=false
                   ALL_PASSED=false
                 fi
@@ -177,11 +130,7 @@ jobs:
             done
             echo "::endgroup::"
 
-            if [ "$IS_WARN_ONLY" = true ]; then
-              TABLE_CELL="${FIRST_LINE:-✅}"
-              COMMENT="${COMMENT}| ${NAME} | ${TABLE_CELL} |\n"
-              echo "${TABLE_CELL} $NAME"
-            elif [ "$PASSED" = true ]; then
+            if [ "$PASSED" = true ]; then
               COMMENT="${COMMENT}| ${NAME} | ✅ |\n"
               echo "✅ $NAME"
               echo "### ✅ $NAME" >> $GITHUB_STEP_SUMMARY
@@ -202,14 +151,11 @@ jobs:
             fi
           done
 
-          # Build full comment header
           HEADER="## 🔍 Static Checks Results"
-
           SHORT_SHA="${{ github.event.pull_request.head.sha }}"
           SHORT_SHA="${SHORT_SHA:0:7}"
           SHA_LINK="https://github.com/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha }}"
 
-          # Construct the final markdown comment
           {
             echo "${HEADER}"
             echo ""
@@ -230,18 +176,13 @@ jobs:
             echo "- **Test file references**: Output files created by solution and checked by tests are documented in instruction.md"
             echo "- **test.sh sanity**: Ensures test script uses uv/npm package managers"
             echo "- **Multilingual structure**: Both instruction.md (native) and instruction_en.md (English) are present"
-            echo "- **Translation parity**: Native and English instructions describe the exact same task"
-            echo "- **Taxonomy alignment**: Category, subcategory, and difficulty match the allowed values and LLM rubric"
-            echo "- **Technical depth** ⚠️ warning only: Flags tasks that are purely linguistic rather than technical/engineering"
-            echo "- **Anti-cheat robustness** ⚠️ warning only: Flags verifiers that could be trivially passed without completing the task"
-            echo "- **Task similarity** ⚠️ warning only: Embedding + LLM check that the task is not too similar to an existing one"
             echo "</details>"
             echo ""
             printf '<sub>Ran on <a href="%s"><code>%s</code></a>. Automatically runs on each push.</sub>\n' "$SHA_LINK" "$SHORT_SHA"
           } > /tmp/static-checks-comment.md
 
           echo "all_passed=${ALL_PASSED}" >> $GITHUB_OUTPUT
-          
+
       - name: Wait for placeholder comments
         if: steps.detect.outputs.has_tasks == 'true'
         run: sleep 10
