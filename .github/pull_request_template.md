@@ -1,7 +1,7 @@
 <!-- If your PR is adding a new task to this benchmark, please complete the checklist below by adding an "x" next to each applicable item. If your PR is not adding a new task, please delete the checklist. -->
 
 ## Task Submission: `xx-your-task-name` — [Team Name]
-(xx is going to be language's ISO code)
+<!--  (xx is going to be language's ISO code) -->
 
 **Language:** <!-- e.g. German (de), Korean (ko), Hindi (hi) , etc. -->
 **Difficulty (self-assessed):** <!-- easy | medium | hard | very_hard -->
