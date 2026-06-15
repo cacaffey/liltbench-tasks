@@ -317,12 +317,15 @@ Once a maintainer approves CI to run on your PR, automated checks will execute a
 | 8 | Test file references | Test assertions match output files mentioned in instruction.md |
 | 9 | Test.sh sanity | Uses uv/npm package manager, proper structure |
 | 10 | Multilingual | Both `instruction.md` and `instruction_en.md` exist |
+
+Optional LLM checks we will run later on your PR (non-blocking)
+| # | Check | What It Validates |
+|---|---|---|
 | 11 | Translation parity | Native and English instructions describe the same task |
 | 12 | Taxonomy alignment | Category/subcategory match allowed values |
 | 13 | Anti-cheat | Verifier resists reward hacking (no dynamic counts from agent-writable files) |
 | 14 | Technical depth | Task has genuine language-specific complexity |
-| 15 | No markdown in code | Solution/test files don't contain markdown artifacts |
-| 16 | Similarity check | Task is not too similar to existing tasks |
+| 15 | Similarity check | Task is not too similar to existing tasks |
 
 Fix any failures, push again, and checks re-run automatically.
 
