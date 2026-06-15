@@ -381,23 +381,17 @@ Your `test_outputs.py` must resist reward hacking. Do not compute expected value
 
 ## ❓ FAQ
 
-**Q: Can I use an LLM to help me design my task?**
-A: Yes, but the task itself must be original and you must understand every line of your solution and verifier. The CI checks will catch most low-quality auto-generated tasks.
+**Q: Can I use an LLM to help me design my task?** A: Yes, you may use AI as part of your workflow, submission strategy, and to increase the volume of tasks you submit. Note that the CI checks will flag really low-quality auto-generated tasks though.
 
-**Q: What languages can I submit tasks in?**
-A: Any language with an ISO 639-1 code. The more diverse, the better.
+**Q: What languages can I submit tasks in?** A: Any language with an ISO 639-1 code. The more diverse, the better. The language doesn’t have to be your native language, but ideally it should be a language you (or someone in your team) can inspect and verify . 
 
-**Q: Can I submit more than one task?**
-A: Yes. Each task must be in its own PR. Your team score is the sum across all accepted tasks.
+**Q: Can I submit more than one task?** A: Yes. Each task must be in its own PR. Your team score is the sum across all accepted tasks. You can submit tasks in multiple languages too. 
 
-**Q: What model should I test with locally?**
-A: Any model you have access to. Claude Sonnet, GPT-4o, Gemini Flash — all work with Harbor. The official evaluation uses Claude Opus 4.6, so testing with a strong model locally will give you a better sense of difficulty.
+**Q: What model should I test with locally?** A: Any model you have access to. Claude Sonnet, GPT-4o, Gemini Flash — all work with Harbor. The official evaluation uses Claude Opus 4.6, so testing with a strong model locally will give you a better sense of difficulty.
 
-**Q: What if my task passes 15/15 on my local model?**
-A: It might still fail on Opus 4.6, or vice versa. The difficulty bucket is determined by the official evaluation, not your local tests.
+**Q: What if my task passes 15/15 on my local model?** A: It might still fail on Opus 4.6, or vice versa. The difficulty bucket is determined by the official evaluation, not your local tests.
 
-**Q: Can my task require internet access?**
-A: Yes, `allow_internet = true` is the default. But the task should not depend on external services that might be unavailable during evaluation.
+**Q: Can my task require internet access?** A: Yes, `allow_internet = true` is the default. But the task should not depend on external services that might be unavailable during evaluation.
 
 ---
 
@@ -417,7 +411,7 @@ A: Yes, `allow_internet = true` is the default. But the task should not depend o
 - [ ] I have both `instruction.md` (native language) and `instruction_en.md` (English)
 - [ ] My solution passes my verifier (`harbor run -p tasks/my-task --agent oracle`)
 - [ ] My verifier resists reward hacking (no dynamic counts from agent-writable files)
-- [ ] All files contain the canary GUID
+- [ ] All relevant files contain the canary GUID
 - [ ] My `task.toml` has all required fields with valid values
 - [ ] My `README.md` explains why the task is language-specific and lists team members
 - [ ] My PR title follows the format: `[Team MyTeamName] xx-my-task-name`
