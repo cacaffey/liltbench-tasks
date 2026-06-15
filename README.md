@@ -25,7 +25,7 @@ Your job is to find and formalize those failure modes.
 
 ## 🏆 Prizes & Recognition
 
-The top 5 teams (by cumulative score) will receive cash prizes and be featured in the **AI Collective Newsletter** and on our company page.
+**The top 5 teams (by cumulative score) will be featured in the AI Collective Newsletter and on our company page, and will receive tiered cash prizes: $1,500 for first place, $1,000 for second, $500 for third, $250 for fourth, and $100 for fifth.**
 
 Scoring is based on task difficulty — harder tasks earn more points:
 
